@@ -4,10 +4,13 @@
 
 ## 当前文档
 
-- [接口 Proto 契约](../../backend/proto/README.md)
+- [技术选型与实施路线](技术选型与实施路线.md)：已确认技术方向，记录实施阶段与后续能力。
+- [本地开发环境说明](本地开发环境说明.md)：Hello World 的安装、启动、构建和校验方式。
 - [前端工程说明](../../frontend/README.md)
 - [后端工程说明](../../backend/README.md)
-- [本地开发环境说明](本地开发环境说明.md)
+- [接口 Proto 契约](../../backend/proto/README.md)
+
+当前已实现前后端 Hello World 连通链路。业务功能、数据库和账号体系尚未实现。
 
 ## 技术原则
 
@@ -15,9 +18,9 @@
 - 前后端在一个 monorepo 中统一管理，方便早期联动开发。
 - 请求参数和返回值使用 proto 统一定义，再分别生成前端、后端类型。
 - 文档和代码同步提交，重要目录、分层、接口约定都需要在文档中留下记录。
-- 后端分层参考 `/Users/zhouxuhao/baidu/educloud/elderly-ai-care-agent_master`，但不照搬历史框架依赖，保留清晰职责边界即可。
-- 前端当前采用 Vite + React + TypeScript + React Router + TanStack Query。
-- 后端当前采用 Gin + GORM MySQL + zap。
+- 后端按业务需要扩展 handler、service、repository，初始化阶段保持简单清晰。
+- 前端采用 React + TypeScript + React Router Framework Mode（Vite）+ Tailwind CSS + TanStack Query，基础组件按 shadcn/ui 约定组织。
+- 后端采用 Go + Gin + zap；GORM + MySQL 待持久化业务接入。
 
 ## 后续建议补充
 

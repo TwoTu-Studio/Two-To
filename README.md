@@ -26,8 +26,8 @@ Two-To 从来不止是一款功能工具，更是一份用心酝酿的温暖期�
 
 ## 技术栈
 
-- 前端：Vite + React + TypeScript + React Router + TanStack Query
-- 后端：Go + Gin + GORM + MySQL + zap
+- 前端：React + TypeScript + React Router Framework Mode（Vite）+ Tailwind CSS + TanStack Query，基础组件采用 shadcn/ui 组织约定
+- 后端：Go + Gin + zap；GORM + MySQL 在后续持久化功能中接入
 - 产品形态：Web 端优先
 - 仓库结构：Monorepo，统一管理前端、后端与项目文档
 
@@ -42,7 +42,14 @@ Two-To/
 
 ## 本地开发
 
-项目工程目录正在重构，前后端安装、启动、联调与校验命令将在工程文件就绪后补充，具体环境约定可参阅[本地开发环境说明](docs/technical/本地开发环境说明.md)。
+当前已完成 Hello World 初始化：页面读取真实 Gin 接口，支持加载、错误提示和重试。需要 Go 1.25.0+、Node.js 22.22.0+ 和 npm，暂不依赖数据库。
+
+```bash
+make install
+make dev-backend
+```
+
+另开终端执行 `make dev-frontend`，访问 <http://127.0.0.1:1202>。`make check` 执行基础校验，`make build` 构建前后端；浏览器测试与详细配置见[本地开发环境说明](docs/technical/本地开发环境说明.md)。
 
 ## 项目文档
 
@@ -50,6 +57,7 @@ Two-To/
 - [产品功能规划](docs/产品功能规划.md)
 - [人宠适配人格码体系](docs/人宠适配人格码体系.md)
 - [技术文档索引](docs/technical/README.md)
+- [技术选型与实施路线](docs/technical/技术选型与实施路线.md)
 - [本地开发环境说明](docs/technical/本地开发环境说明.md)
 
 ## 路线图

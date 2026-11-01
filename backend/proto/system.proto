@@ -1,0 +1,21 @@
+syntax = "proto3";
+
+package two_to.system.v1;
+
+option go_package = "github.com/zxh3032/Two-To/backend/internal/gen/systemv1";
+
+// GET /api/v1/hello (no request body or query parameters).
+message HelloResponse {
+  string message = 1;
+  string service = 2;
+}
+
+// GET /health (process liveness only).
+message HealthResponse {
+  string status = 1;
+}
+
+message ErrorResponse {
+  string code = 1;
+  string message = 2;
+}
