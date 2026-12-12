@@ -1,7 +1,0 @@
-node_modules
-.react-router
-build
-package-lock.json
-src/shared/api/generated
-test-results
-playwright-report
