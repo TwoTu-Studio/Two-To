@@ -1,6 +1,6 @@
 # Two-To 前端
 
-前端使用 React、TypeScript 和 Vite，已接入 React Router、TanStack Query 和 Tailwind CSS。当前根路由只展示 Two-To 标识，不发起业务请求。
+前端使用 React、TypeScript 和 Vite，已接入 React Router、TanStack Query 和 Tailwind CSS。根路由展示后端连接状态，点击「重新检查」可以查看本次响应。
 
 [项目进度](../README.md#工程初始化) · [前端协作规则](AGENTS.md)
 
@@ -22,9 +22,10 @@ npm run dev
 | `npm run typecheck` | TypeScript 严格类型检查 |
 | `npm test` | Vitest 路由渲染测试 |
 | `npm run build` | 类型检查和生产构建，输出至 `dist/` |
-| `npm run test:e2e` | Playwright 自动启动 5174 端口，验证桌面和手机视口 |
+| `npm run api:generate` | 用 uv 加载本地 FastAPI 应用，从 OpenAPI 生成类型，无需启动服务 |
+| `npm run test:e2e` | Playwright 自动启动独立的 Vite（5174）和 FastAPI（8001），验证桌面和手机视口 |
 
-首次执行浏览器测试时运行 `npx playwright install chromium --only-shell` 安装无头浏览器。
+生成接口类型及端到端测试需要 uv。首次执行浏览器测试时运行 `npx playwright install chromium --only-shell` 安装无头浏览器。正常场景从真实后端读取数据，异常场景在浏览器中模拟断连、业务失败和响应缺失。
 
 ## 目录结构
 
@@ -34,7 +35,7 @@ frontend/
 ├── README.md             前端开发说明
 ├── public/               需要静态公开资源时创建
 ├── src/
-│   ├── api/              预留请求封装与 OpenAPI 客户端
+│   ├── api/              OpenAPI 生成类型和请求客户端
 │   ├── assets/           参与构建的图片、字体等资源
 │   ├── components/       跨业务共用组件，ui/ 放基础组件
 │   ├── features/         按业务组织的组件、请求和逻辑
@@ -57,6 +58,8 @@ frontend/
 
 ## 从页面到接口
 
-React Router 匹配页面，页面组合业务模块。接入业务接口后，模块通过 TanStack Query 管理请求和缓存，调用 `src/api/` 内基于 OpenAPI 生成的客户端。接口变更时，业务调用与生成代码分开维护。
+React Router 匹配页面，页面组合业务模块。`src/features/system/` 通过 TanStack Query 调用 `src/api/client.ts` 的 openapi-fetch 客户端。接口变化后执行 `npm run api:generate` 更新 `src/api/schema.d.ts`，生成文件随代码提交。
+
+连接检查会等待最多 5 秒，成功时将后端 UTC 时间按浏览器本地时区显示。请求失败时隐藏旧结果，提供重试入口。前端生产构建使用相对路径 `/api`，部署时需要为该路径配置同源转发。
 
 当前使用 Tailwind CSS 和 Lucide React，首批交互组件落地时再按需引入 shadcn/ui。环境版本及接口示例见[工程约定](../docs/development/工程约定.md)。

@@ -4,4 +4,8 @@
   --color-canvas: #faf9f5;
   --color-ink: #253830;
   --color-accent: #ba582f;
+  --color-muted: #61716a;
+  --color-line: #e4e7e1;
+  --color-success: #22825c;
+  --color-failure: #bf3829;
 }
