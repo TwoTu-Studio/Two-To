@@ -74,7 +74,12 @@ export function PetSpace({ pet, demo = false }: { pet: Pet; demo?: boolean }) {
           <h1>{pet.petName}</h1>
           <p>
             {speciesNames[pet.species]}
-            {days > 0 && ` · 到家第 ${days} 天`}
+            {pet.breed && ' · ' + pet.breed}
+            {days > 0 && (
+              <span className={pet.breed ? 'arrival-days' : undefined}>
+                <span> · </span>到家第 {days} 天
+              </span>
+            )}
           </p>
         </div>
         <button

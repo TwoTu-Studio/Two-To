@@ -1,24 +1,37 @@
 import { ArrowLeft, LogOut } from 'lucide-react'
-import { Link, Navigate } from 'react-router'
+import { Link, Navigate, useSearchParams } from 'react-router'
 import { Brand } from '@/components/Brand'
 import { Feedback } from '@/components/Feedback'
 import { useAccount, useLogout } from '@/features/auth/account'
+import { JourneyChoices } from '@/features/matching/JourneyChoices'
+import { findBreed } from '@/features/matching/breeds'
+import { profilePath } from '@/features/matching/paths'
 import { samplePet } from '@/features/growth/sample'
 import { PetForm } from '@/features/pet/PetForm'
 import { PetSpace } from '@/features/pet/PetSpace'
 import { usePet } from '@/features/pet/profile'
 import '@/styles/space.css'
 
-function MyPet({ owner }: { owner: number }) {
+function MyPet({ owner, create }: { owner: number; create: boolean }) {
+  const [search] = useSearchParams()
+  const suggested = findBreed(search.get('breed'))
   const pet = usePet(owner)
   if (pet.isPending) return <p role="status">正在读取档案…</p>
   if (pet.error) return <Feedback error={pet.error} retry={() => void pet.refetch()} />
-  return pet.data ? <PetSpace key={pet.data.id} pet={pet.data} /> : <PetForm owner={owner} />
+  if (pet.data)
+    return create ? <Navigate to="/app" replace /> : <PetSpace key={pet.data.id} pet={pet.data} />
+  if (create) return <PetForm owner={owner} suggested={suggested} key={suggested?.id} />
+  return (
+    <section className="sheet account-journey">
+      <JourneyChoices owner={owner} />
+    </section>
+  )
 }
 
-export function SpacePage({ demo = false }: { demo?: boolean }) {
+export function SpacePage({ demo = false, create = false }: { demo?: boolean; create?: boolean }) {
   const account = useAccount()
   const logout = useLogout()
+  const [search] = useSearchParams()
   if (!demo) {
     if (account.isPending)
       return (
@@ -35,7 +48,13 @@ export function SpacePage({ demo = false }: { demo?: boolean }) {
           </Link>
         </main>
       )
-    if (!account.data) return <Navigate to="/login" replace />
+    if (!account.data)
+      return (
+        <Navigate
+          to={create ? profilePath(false, findBreed(search.get('breed'))) : '/login'}
+          replace
+        />
+      )
   }
   return (
     <>
@@ -43,12 +62,15 @@ export function SpacePage({ demo = false }: { demo?: boolean }) {
       <header className="space-header">
         <div>
           <Brand />
+          {demo && <span className="demo-label">示例空间</span>}
+          <Link to="/match" className="space-match">
+            养宠测评
+          </Link>
           {demo ? (
             <>
-              <span className="demo-label">示例空间</span>
-              <Link className="back-link" to={account.data ? '/app' : '/login'}>
+              <Link className="back-link" to={account.data ? '/app' : '/'}>
                 <ArrowLeft size={16} aria-hidden />
-                {account.data ? '我的空间' : '返回登录'}
+                {account.data ? '我的空间' : '回到首页'}
               </Link>
             </>
           ) : (
@@ -75,7 +97,7 @@ export function SpacePage({ demo = false }: { demo?: boolean }) {
         {demo ? (
           <PetSpace demo pet={samplePet} />
         ) : (
-          account.data && <MyPet key={account.data.id} owner={account.data.id} />
+          account.data && <MyPet key={account.data.id} owner={account.data.id} create={create} />
         )}
       </main>
     </>

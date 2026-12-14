@@ -65,6 +65,7 @@ test('register, create a pet, retry saving a note and sign out', async ({ page }
   await expect(page.getByRole('alert')).toContainText('不一致')
   await page.getByLabel('确认密码', { exact: true }).fill(password)
   await page.getByRole('button', { name: '注册', exact: true }).click()
+  await page.getByRole('link', { name: /我已经养宠/ }).click()
   await page.getByLabel('它叫什么名字？').fill(pet.petName)
   await page.getByText('狗狗', { exact: true }).click()
   await page.getByLabel('到家日期').fill(pet.arrivalDate)

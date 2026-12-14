@@ -11,9 +11,10 @@ export const speciesNames = { cat: '猫咪', dog: '狗狗', other: '其他' } sa
 >
 const petKey = (owner: number) => ['space', owner, 'pet'] as const
 
-export function usePet(owner: number) {
+export function usePet(owner: number | undefined) {
   return useQuery({
-    queryKey: petKey(owner),
+    queryKey: petKey(owner ?? 0),
+    enabled: owner !== undefined,
     queryFn: ({ signal }) => unwrap(api.POST('/api/v1/pet/detail', { signal })),
     retry: false,
   })

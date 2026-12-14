@@ -43,7 +43,7 @@ function PasswordField({
   )
 }
 
-export function AuthForm({ mode }: { mode: AuthMode }) {
+export function AuthForm({ mode, suffix }: { mode: AuthMode; suffix: string }) {
   const register = mode === 'register'
   const auth = useAuthenticate(mode)
   const [validation, setValidation] = useState('')
@@ -71,7 +71,13 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
     <form className="auth-form" onSubmit={submit} onChange={clearErrors}>
       <h1>{register ? '创建账号' : '欢迎回来'}</h1>
       <p className="subtitle">
-        {register ? '注册 Two-To，写下你们的第一篇日记。' : '登录 Two-To，继续记录你们的故事。'}
+        {suffix
+          ? register
+            ? '注册后，就可以为它建立档案。'
+            : '登录后，继续为它建立档案。'
+          : register
+            ? '从寻找合适的伙伴，到记录在一起的每一天。'
+            : '登录 Two-To，继续你们的故事。'}
       </p>
       <fieldset disabled={auth.isPending}>
         <div>
@@ -113,7 +119,7 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
       </button>
       <p className="switch-mode">
         {register ? '已有账号？' : '还没有账号？'}
-        <Link className="link" to={register ? '/login' : '/register'}>
+        <Link className="link" to={(register ? '/login' : '/register') + suffix}>
           {register ? '去登录' : '立即注册'}
         </Link>
       </p>

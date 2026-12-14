@@ -386,6 +386,8 @@ export interface components {
        * @enum {string}
        */
       species: 'cat' | 'dog' | 'other'
+      /** Breed */
+      breed?: string | null
       /** Arrivaldate */
       arrivalDate?: string | null
     }
@@ -398,6 +400,8 @@ export interface components {
        * @enum {string}
        */
       species: 'cat' | 'dog' | 'other'
+      /** Breed */
+      breed?: string | null
       /** Arrivaldate */
       arrivalDate?: string | null
       /** Id */

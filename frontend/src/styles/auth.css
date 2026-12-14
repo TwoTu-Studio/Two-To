@@ -189,3 +189,31 @@
     margin-top: 20px;
   }
 }
+.meet-story {
+  background: #f1dfc6;
+}
+.meet-story img {
+  object-position: 50% 58%;
+}
+.auth-content {
+  width: 100%;
+  max-width: 392px;
+}
+.auth-match {
+  display: block;
+  font-size: 14px;
+  color: var(--color-muted);
+  text-align: center;
+  margin-top: 14px;
+}
+.auth-match span {
+  margin-left: 5px;
+  font-size: inherit;
+}
+@media (max-width: 760px) {
+  .meet-story img {
+    width: 67%;
+    object-position: 50% 72%;
+    mask-image: linear-gradient(90deg, transparent 0%, black 27%);
+  }
+}

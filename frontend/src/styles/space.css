@@ -131,6 +131,7 @@
   min-width: 0;
 }
 .pet-info p {
+  overflow-wrap: anywhere;
   font-size: 14px;
   color: var(--color-muted);
   margin-top: 4px;
@@ -359,6 +360,12 @@ body:has(dialog[open]) {
   .space-main h2 {
     font-size: 20px;
   }
+  .arrival-days {
+    display: block;
+  }
+  .arrival-days span {
+    display: none;
+  }
   .pet-info p {
     font-size: 12px;
   }
@@ -430,5 +437,40 @@ body:has(dialog[open]) {
   }
   .compare button {
     font-size: 11px;
+  }
+}
+.space-match {
+  white-space: nowrap;
+  color: var(--color-accent);
+  font-weight: 500;
+}
+.space-match:hover {
+  text-decoration: underline;
+  text-underline-offset: 5px;
+}
+.profile .primary {
+  flex: none;
+}
+
+@media (max-width: 470px) {
+  .space-header > div {
+    gap: 12px;
+  }
+  .space-header .brand {
+    font-size: 23px;
+  }
+  .space-header .brand svg {
+    width: 29px;
+  }
+  .space-header .back-link svg {
+    display: none;
+  }
+}
+@media (max-width: 365px) {
+  .space-header > div {
+    gap: 9px;
+  }
+  .space-header .brand svg {
+    display: none;
   }
 }
