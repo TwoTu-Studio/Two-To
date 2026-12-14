@@ -1,13 +1,31 @@
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
+from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from app.api.v1 import router as v1_router
 from app.core.config import Settings
 from app.core.http import install_http_handlers
+from app.db.session import create_engine
+from app.infrastructure.redis import create_redis
 
 
-def create_app() -> FastAPI:
-    settings = Settings()
-    application = FastAPI(title=settings.app_name)
+def create_app(settings: Settings | None = None) -> FastAPI:
+    settings = settings or Settings()
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        engine = create_engine(settings)
+        try:
+            app.state.session_factory = async_sessionmaker(engine, expire_on_commit=False)
+            async with create_redis(settings) as redis:
+                app.state.redis = redis
+                yield
+        finally:
+            await engine.dispose()
+
+    application = FastAPI(title=settings.app_name, lifespan=lifespan)
     install_http_handlers(application)
     application.include_router(v1_router)
     return application
