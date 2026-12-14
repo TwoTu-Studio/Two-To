@@ -1,6 +1,6 @@
 # Two-To 后端
 
-后端使用 Python 3.13 和 FastAPI，采用模块化单体架构。已接入异步 PostgreSQL 和 Redis，提供健康检查、依赖检查、统一响应和请求日志。尚未创建业务表。
+后端使用 Python 3.13 和 FastAPI，采用模块化单体架构。PostgreSQL 保存账号、宠物档案和文字日记。Redis 保存有过期时间的登录会话和注册、登录请求计数。
 
 [项目进度](../README.md#工程初始化) · [后端协作规则](AGENTS.md)
 
@@ -61,19 +61,21 @@ uv run --locked alembic current
 uv run --locked alembic check
 ```
 
-基线 `0001` 只记录迁移版本。新增 ORM 模型时继承 `app.db.base.Base`，并在 `migrations/env.py` 导入对应模型模块。执行 `uv run --locked alembic revision --autogenerate -m "变更说明"`，检查升级和回退逻辑后再执行迁移。应用启动不会自动修改表结构。
+基线 `0001` 只记录迁移版本。`0002` 创建 `user_account`、`pet_profile` 和 `diary_entry` 三张表。新增 ORM 模型时继承 `app.db.base.Base`，并在 `migrations/env.py` 导入对应模型模块。执行 `uv run --locked alembic revision --autogenerate -m "变更说明"`，检查升级和回退逻辑后再执行迁移。应用启动不会自动修改表结构。
 
 ### 开发与测试
 
 路由通过 `Depends(get_session)` 获取请求独享的异步会话。服务层用 `async with session.begin():` 包裹一次完整的写入操作，正常退出时提交，异常时回滚。使用 `Depends(get_redis)` 获取应用共享的异步 Redis 客户端。项目键以 `two_to:` 开头。
 
-默认测试不访问本地数据服务。配置好 `.env.test` 后运行完整测试。
+默认测试不访问本地数据服务。集成测试使用单独的 `.env.test`。先确认其中的数据库地址指向本机 `two_to_test`，再执行迁移和完整测试。
 
 ```sh
+env -u TWO_TO_DATABASE_URL uv run --locked --env-file .env.test alembic upgrade head
+env -u TWO_TO_DATABASE_URL uv run --locked --env-file .env.test alembic check
 TWO_TO_RUN_INTEGRATION=1 uv run --locked pytest -q -W error
 ```
 
-集成测试只允许访问 `127.0.0.1` 上的 `two_to_test` 和 Redis 15 号库，忽略进程中的开发连接地址。数据库读写与回滚使用连接级临时表，Redis 测试使用带唯一后缀和过期时间的 `two_to:test:` 键，不清空已有数据。
+集成测试只允许访问 `127.0.0.1` 上的 `two_to_test` 和 Redis 15 号库，忽略进程中的开发连接地址。基础读写测试使用连接级临时表。账号、档案和日记测试使用独立外层事务，结束时回滚。Redis 测试使用随机标识和过期时间，不清空已有数据。
 
 ## 目录结构
 
@@ -100,7 +102,7 @@ backend/
 
 ## 模块内分工
 
-以 `app/modules/pet/` 为例。可按需增设 `auth`、`user`、`growth`、`assistant` 等同级模块。
+`app/modules/auth/` 管理邮箱账号和会话，`pet/` 管理归属当前账号的档案，`growth/` 负责日记和往年同日查询。
 
 | 文件 | 职责 |
 | --- | --- |
@@ -111,7 +113,7 @@ backend/
 | `models.py` | 定义数据库实体与约束。 |
 | `constants.py` | 存放模块常量和已分配的业务错误码。 |
 
-例如，`POST /api/v1/pet/detail` 由路由接收 JSON 中的 `id`，服务层校验访问权限，数据访问层按条件查询。对外字段以 OpenAPI 为准。
+例如，`POST /api/v1/pet/detail` 从会话取得当前账号，按账号查询唯一的宠物档案。日记读写会验证 `petId` 是否属于当前账号。对外字段以 OpenAPI 为准。
 
 ## 运行与测试设计
 

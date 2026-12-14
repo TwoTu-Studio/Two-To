@@ -1,6 +1,6 @@
 # Two-To 前端
 
-前端使用 React、TypeScript 和 Vite，已接入 React Router、TanStack Query 和 Tailwind CSS。根路由展示后端连接状态，点击「重新检查」可以查看本次响应。
+前端使用 React、TypeScript 和 Vite，已接入 React Router、TanStack Query 和 Tailwind CSS。根路径进入登录页，有有效会话时自动打开个人空间。
 
 [项目进度](../README.md#工程初始化) · [前端协作规则](AGENTS.md)
 
@@ -25,7 +25,16 @@ npm run dev
 | `npm run api:generate` | 用 uv 加载本地 FastAPI 应用，从 OpenAPI 生成类型，无需启动服务 |
 | `npm run test:e2e` | Playwright 自动启动独立的 Vite（5174）和 FastAPI（8001），验证桌面和手机视口 |
 
-生成接口类型及端到端测试需要 uv。首次执行浏览器测试时运行 `npx playwright install chromium --only-shell` 安装无头浏览器。正常场景从真实后端读取数据，异常场景在浏览器中模拟断连、业务失败和响应缺失。
+生成接口类型及端到端测试需要 uv。首次执行浏览器测试时运行 `npx playwright install chromium --only-shell` 安装无头浏览器。连接检查通过 Vite 代理访问 FastAPI。Playwright 在浏览器中模拟账号、档案和日记写入以及异常响应，后端集成测试负责验证数据读写和账号隔离。
+
+## 页面入口
+
+| 路径 | 用途 |
+| --- | --- |
+| `/login`、`/register` | 邮箱登录或创建账号，桌面左右分栏，手机上下排列 |
+| `/app` | 登录后建档、写文字日记、查看时光轴和那年今日 |
+| `/demo` | 免登录体验奶糖的日记和照片对比，试写只保留在本页 |
+| `/system/health` | 检查前端到 API 的连接，支持重试 |
 
 ## 目录结构
 
@@ -54,7 +63,7 @@ frontend/
 └── vite.config.ts
 ```
 
-例如，宠物档案表单放在 `features/pet/`，页面入口放在 `pages/`。表单专用的 Hook、接口调用和类型跟随模块。出现跨模块复用时再提取共享代码。账号、用户、成长记录和助手可分别使用 `auth`、`user`、`growth`、`assistant`。
+账号、档案和日记分别放在 `features/auth/`、`features/pet/` 和 `features/growth/`。表单专用的 Hook、接口调用和类型跟随模块。`assets/diary/` 存放登录页和示例空间的示意图。
 
 ## 从页面到接口
 

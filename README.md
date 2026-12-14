@@ -1,6 +1,6 @@
 # Two-To
 
-Two-To 是一个围绕宠物档案、日常照护和成长记录的 Web 项目。当前版本提供可独立启动的 React 和 FastAPI 工程，尚未实现业务功能。
+Two-To 是一个围绕宠物档案、日常照护和成长记录的 Web 项目。当前版本支持邮箱注册和登录、宠物建档、文字日记、时光轴和往年同日回顾。
 
 ## 本机启动
 
@@ -14,7 +14,7 @@ npm ci
 npm run dev
 ```
 
-打开 [前端入口](http://127.0.0.1:5173/) 会自动检查后端连接。若后端尚未启动，启动后点击「重试」即可。
+打开[登录页](http://127.0.0.1:5173/login)。只想体验页面时，直接进入[奶糖的示例空间](http://127.0.0.1:5173/demo)，无需注册。可以试写日记、切换时光轴和拖动照片对比。刷新或离开示例空间后会恢复原样。
 
 **后端**
 
@@ -26,11 +26,13 @@ uv run --locked uvicorn app.main:app --reload
 
 打开 [FastAPI 文档](http://127.0.0.1:8000/docs) 或 [OpenAPI 描述](http://127.0.0.1:8000/openapi.json)。可以直接访问[健康检查接口](http://127.0.0.1:8000/api/v1/system/health) 查看 JSON。
 
-只验证首页和健康检查时，可以使用默认配置，无需数据库或模型密钥。需要数据读写时，按[后端本机数据服务说明](backend/README.md#本机数据服务)配置 PostgreSQL 17 和 Redis 8。日常开发只需在对应目录运行启动命令，按 Ctrl+C 停止服务。
+注册和登录需要 PostgreSQL 17 与 Redis 8。按[后端本机数据服务说明](backend/README.md#本机数据服务)完成配置后，首次使用或拉取新迁移时在 `backend/` 运行 `uv run --locked alembic upgrade head`。示例空间和健康检查不要求数据库或模型密钥。
+
+在[注册页](http://127.0.0.1:5173/register)创建账号后会直接进入[个人空间](http://127.0.0.1:5173/app)。填写宠物名字、种类和可选的到家日期，再点「写日记」。当前每个账号支持一只宠物，个人空间保存文字日记，照片对比仅供示例体验。
 
 ## 验证连接
 
-前端通过 Vite 代理请求 `GET /api/v1/system/health`。连接正常时，页面显示服务名、服务器时间、响应码 `00000` 和日志 ID。点击「重新检查」会发起一次新请求，页面的日志 ID 应与后端同一次请求的 `[health]` 日志一致。该检查只验证浏览器到 FastAPI 的往返，不检查 PostgreSQL 或 Redis。
+[前端连接检查页](http://127.0.0.1:5173/system/health)通过 Vite 代理请求 `GET /api/v1/system/health`。连接正常时，页面显示服务名、服务器时间、响应码 `00000` 和日志 ID。点击「重新检查」会发起一次新请求，页面的日志 ID 应与后端同一次请求的 `[health]` 日志一致。该检查只验证浏览器到 FastAPI 的往返，不检查 PostgreSQL 或 Redis。
 
 打开[数据服务连接检查](http://127.0.0.1:8000/api/v1/system/check-dependencies)可以分别查看 `data.postgresql` 和 `data.redis`。两项均为 `ok` 时表示后端能够访问两个服务。若某项为 `unavailable`，先检查对应进程和 `backend/.env` 中的连接地址。
 
@@ -67,7 +69,11 @@ uv run --locked uvicorn app.main:app --reload
 
 如果接口类型检查失败，在 `frontend/` 运行 `npm run api:generate`，核对并提交 `src/api/schema.d.ts` 的变更。其他步骤的本机复现命令见[前端指引](frontend/README.md)和[后端指引](backend/README.md)。
 
+## 基础功能
+
+- [x] 接入邮箱注册和登录、会话恢复、退出及 Redis 共享限流。
+- [x] 支持单宠物档案、文字日记、时光轴与往年同日查询，在桌面端和手机端验证。
+
 ## 后续功能分支
 
-- [ ] 在有明确调用频率要求的接口接入 Redis 共享限流并验证。
 - [ ] 用模拟模型验证 SSE 消息流，确保没有真实模型密钥也能运行测试。
