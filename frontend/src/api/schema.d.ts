@@ -24,10 +24,40 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/api/v1/system/check-dependencies': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * 检查 PostgreSQL 和 Redis 连接
+     * @description 只执行 SELECT 1 和 PING，不读写业务数据。
+     */
+    get: operations['checkSystemDependencies']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
 }
 export type webhooks = Record<string, never>
 export interface components {
   schemas: {
+    /** ApiResponse[DependencyData] */
+    ApiResponse_DependencyData_: {
+      /** Code */
+      code: string
+      /** Message */
+      message: string
+      data: components['schemas']['DependencyData']
+      /** Logid */
+      logId: string
+    }
     /** ApiResponse[HealthData] */
     ApiResponse_HealthData_: {
       /** Code */
@@ -48,6 +78,19 @@ export interface components {
       data: null
       /** Logid */
       logId: string
+    }
+    /** DependencyData */
+    DependencyData: {
+      /**
+       * Postgresql
+       * @enum {string}
+       */
+      postgresql: 'ok' | 'unavailable'
+      /**
+       * Redis
+       * @enum {string}
+       */
+      redis: 'ok' | 'unavailable'
     }
     /** HealthData */
     HealthData: {
@@ -98,6 +141,44 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['ApiResponse_NoneType_']
+        }
+      }
+    }
+  }
+  checkSystemDependencies: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiResponse_DependencyData_']
+        }
+      }
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiResponse_NoneType_']
+        }
+      }
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiResponse_DependencyData_']
         }
       }
     }
