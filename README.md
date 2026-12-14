@@ -14,7 +14,7 @@ npm ci
 npm run dev
 ```
 
-打开 [前端入口](http://127.0.0.1:5173/) 可以看到 Two-To 标识。
+打开 [前端入口](http://127.0.0.1:5173/) 会自动检查后端连接。若后端尚未启动，启动后点击「重试」即可。
 
 **后端**
 
@@ -24,9 +24,13 @@ uv sync --locked
 uv run --locked uvicorn app.main:app --reload
 ```
 
-打开 [FastAPI 文档](http://127.0.0.1:8000/docs) 或 [OpenAPI 描述](http://127.0.0.1:8000/openapi.json)。当前接口列表为空，直接请求后端根路径会返回 404。
+打开 [FastAPI 文档](http://127.0.0.1:8000/docs) 或 [OpenAPI 描述](http://127.0.0.1:8000/openapi.json)。可以直接访问[健康检查接口](http://127.0.0.1:8000/api/v1/system/health) 查看 JSON。
 
 两端均可使用默认配置，无需创建 `.env`、启动数据库或配置模型密钥。日常开发只需在对应目录运行启动命令，按 Ctrl+C 停止服务。
+
+## 验证连接
+
+前端通过 Vite 代理请求 `GET /api/v1/system/health`。连接正常时，页面显示服务名、服务器时间、响应码 `00000` 和日志 ID。点击「重新检查」会发起一次新请求，页面的日志 ID 应与后端同一次请求的 `[health]` 日志一致。该检查只验证浏览器到 FastAPI 的往返，不检查 PostgreSQL 或 Redis。
 
 ## 从这里开始
 
@@ -44,7 +48,7 @@ uv run --locked uvicorn app.main:app --reload
 - [x] 搭建 React 和 FastAPI 工程，锁定依赖版本，提供本机配置示例。
 - [x] 验证前端构建、入口渲染、开发代理、后端启动与基础测试。
 - [ ] 连接本机 PostgreSQL 和 Redis，验证数据库迁移、读写和限流。
-- [ ] 实现健康检查、统一响应和日志，生成 TypeScript 客户端，联调正常及异常场景。
+- [x] 实现健康检查、统一响应和日志，通过 OpenAPI 生成类型并接入 TypeScript 客户端，验证正常、异常和重试场景。
 - [ ] 用模拟模型验证 SSE 消息流，确保没有真实模型密钥也能运行测试。
 - [ ] 将代码检查、单元测试、端到端测试和构建接入持续集成。
 
