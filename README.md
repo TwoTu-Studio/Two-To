@@ -44,6 +44,7 @@ uv run --locked uvicorn app.main:app --reload
 | 前端和后端文件放在哪里 | [前端开发指引](frontend/README.md) · [后端开发指引](backend/README.md) |
 | 新会话如何接手，分支如何命名 | [仓库协作规则](AGENTS.md) |
 | Git 提交如何分类与自动编号 | [Git 提交规范](AGENTS.md#提交规范) |
+| 推送后如何查看自动检查结果 | [持续集成](#持续集成) |
 
 ## 工程初始化
 
@@ -51,8 +52,22 @@ uv run --locked uvicorn app.main:app --reload
 - [x] 验证前端构建、入口渲染、开发代理、后端启动与基础测试。
 - [x] 实现健康检查、统一响应和日志，通过 OpenAPI 生成类型并接入 TypeScript 客户端，验证正常、异常和重试场景。
 - [x] 接入本机 PostgreSQL 和 Redis，验证迁移、事务提交与回滚、Redis 读写与过期。
+- [x] 将代码检查、接口类型校验、测试和构建接入 GitHub Actions。
+
+## 持续集成
+
+推送分支或新建、更新拉取请求时，[CI 工作流](.github/workflows/ci.yml)会自动运行。打开 [GitHub Actions](https://github.com/TwoTu-Studio/Two-To/actions)，按分支和提交号找到本次运行。两项任务并行执行，点开失败的步骤可以查看日志。
+
+| 任务 | 检查内容 |
+| --- | --- |
+| 后端检查与数据服务测试 | Ruff 代码与格式检查、Alembic 迁移与模型一致性、pytest 单元测试和数据库集成测试 |
+| 前端构建与端到端测试 | ESLint、Prettier、OpenAPI 类型同步、Vitest、TypeScript、Vite 构建和 Playwright 桌面及手机端联调 |
+
+云端使用临时 PostgreSQL 17 和 Redis 8。测试配置只在运行期间生成，无需上传本机 `.env` 或 `.env.test`。本机开发仍不依赖 Docker。工作流只做检查，不会自动合并或部署。
+
+如果接口类型检查失败，在 `frontend/` 运行 `npm run api:generate`，核对并提交 `src/api/schema.d.ts` 的变更。其他步骤的本机复现命令见[前端指引](frontend/README.md)和[后端指引](backend/README.md)。
+
+## 后续功能分支
+
 - [ ] 在有明确调用频率要求的接口接入 Redis 共享限流并验证。
 - [ ] 用模拟模型验证 SSE 消息流，确保没有真实模型密钥也能运行测试。
-- [ ] 将代码检查、单元测试、端到端测试和构建接入持续集成。
-
-开发环境使用本机服务，不依赖 Docker。
