@@ -7,8 +7,10 @@ from sqlalchemy.ext.asyncio import create_async_engine
 
 from app.core.config import Settings
 from app.db.base import Base
+from app.modules.auth import models as auth_models  # noqa: F401
+from app.modules.growth import models as growth_models  # noqa: F401
+from app.modules.pet import models as pet_models  # noqa: F401
 
-# Import new model modules here so their tables are registered on Base.metadata.
 database_url = Settings().database_url.get_secret_value()
 
 

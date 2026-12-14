@@ -1,0 +1,27 @@
+from typing import Annotated
+
+from fastapi import Depends, Request
+from redis.asyncio import Redis
+
+from app.common.errors import BusinessError
+from app.infrastructure.redis import get_redis
+from app.modules.auth.schemas import AccountData
+from app.modules.auth.service import read_session
+
+SESSION_COOKIE = "two_to_session"
+RedisClient = Annotated[Redis, Depends(get_redis)]
+
+
+async def current_account(request: Request, redis: RedisClient) -> AccountData | None:
+    return await read_session(redis, request.cookies.get(SESSION_COOKIE))
+
+
+async def require_account(
+    account: Annotated[AccountData | None, Depends(current_account)],
+) -> AccountData:
+    if account is None:
+        raise BusinessError(401, "11003", "登录已过期，请重新登录。")
+    return account
+
+
+Viewer = Annotated[AccountData, Depends(require_account)]

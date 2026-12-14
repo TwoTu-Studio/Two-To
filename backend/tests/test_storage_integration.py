@@ -10,7 +10,7 @@ from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import BACKEND_DIR, Settings
-from app.db.session import create_engine
+from app.db.session import create_engine, get_session
 from app.infrastructure.redis import create_redis
 from app.main import create_app
 
@@ -78,3 +78,98 @@ async def test_redis_read_write_and_expiry(storage_settings) -> None:
                     await asyncio.sleep(0.05)
         finally:
             await redis.delete(key)
+
+
+@pytest.fixture
+def account_client(storage_settings):
+    """Share a test-only outer transaction. Route commits release savepoints."""
+    app = create_app(storage_settings)
+    with TestClient(app, client=(uuid4().hex, 50000)) as client:
+
+        async def open_connection():
+            engine = app.state.session_factory.kw["bind"]
+            conn = await engine.connect()
+            await conn.begin()
+            return conn
+
+        conn = client.portal.call(open_connection)
+
+        async def test_session():
+            async with AsyncSession(
+                conn, expire_on_commit=False, join_transaction_mode="create_savepoint"
+            ) as db:
+                yield db
+
+        app.dependency_overrides[get_session] = test_session
+        try:
+            yield client
+        finally:
+            client.post("/api/v1/auth/logout")
+            client.portal.call(conn.close)
+
+
+def test_register_and_login(account_client) -> None:
+    client = account_client
+    email = f"Cat-{uuid4().hex}@example.org"
+    credentials = {"email": email, "password": uuid4().hex}
+    response = client.post("/api/v1/auth/register", json=credentials)
+    assert response.status_code == 200
+    assert response.headers["x-log-id"] == response.json()["logId"]
+    assert "HttpOnly" in response.headers["set-cookie"]
+    assert "SameSite=strict" in response.headers["set-cookie"]
+    assert credentials["password"] not in response.text
+    viewer = response.json()["data"]
+    assert viewer == {"id": viewer["id"], "email": email.lower()}
+    assert client.post("/api/v1/auth/current").json()["data"] == viewer
+    duplicate = client.post("/api/v1/auth/register", json={**credentials, "email": email.lower()})
+    assert duplicate.status_code == 409
+    assert duplicate.json()["code"] == "11002"
+    assert client.post("/api/v1/auth/logout").json()["code"] == "00000"
+    assert client.post("/api/v1/auth/current").json()["data"] is None
+    denied = client.post("/api/v1/auth/login", json={**credentials, "password": "not-valid"})
+    assert denied.status_code == 401
+    assert denied.json()["code"] == "11001"
+    assert client.post("/api/v1/auth/login", json=credentials).json()["data"] == viewer
+
+
+def test_pet_diary_belongs_to_signed_in_owner(account_client) -> None:
+    client = account_client
+
+    def register():
+        credentials = {"email": f"{uuid4().hex}@example.org", "password": uuid4().hex}
+        assert client.post("/api/v1/auth/register", json=credentials).status_code == 200
+
+    register()
+    pet = {"petName": " 奶糖 ", "species": "cat", "arrivalDate": "2024-04-12"}
+    data = client.post("/api/v1/pet/create", json=pet).json()["data"]
+    assert data["petName"] == "奶糖"
+    assert client.post("/api/v1/pet/detail").json()["data"] == data
+    assert client.post("/api/v1/pet/create", json=pet).status_code == 409
+    query = {"petId": data["id"]}
+    entry = {**query, "eventDate": "2025-04-12", "content": " 挤进了旧纸箱 "}
+    assert (
+        client.post("/api/v1/growth/create", json=entry).json()["data"]["content"] == "挤进了旧纸箱"
+    )
+    older = {**entry, "eventDate": "2024-04-12", "content": "刚到家"}
+    assert client.post("/api/v1/growth/create", json=older).status_code == 200
+    page = client.post("/api/v1/growth/list", json={**query, "pageSize": 1}).json()["data"]
+    assert page["total"] == 2
+    assert [item["eventDate"] for item in page["list"]] == ["2025-04-12"]
+    past = {**query, "anniversary": "2025-04-12"}
+    memories = client.post("/api/v1/growth/list", json=past).json()["data"]
+    assert [item["content"] for item in memories["list"]] == ["刚到家"]
+    register()
+    assert client.post("/api/v1/pet/detail").json()["data"] is None
+    for action, body in [("list", query), ("create", entry)]:
+        denied = client.post(f"/api/v1/growth/{action}", json=body)
+        assert denied.status_code == 404
+        assert denied.json()["code"] == "13001"
+
+
+def test_auth_limit_is_shared_by_login_and_register(account_client) -> None:
+    # Invalid forms spend the same budget but do not create accounts or hash passwords.
+    for _ in range(30):
+        assert account_client.post("/api/v1/auth/login", json={}).status_code == 422
+    response = account_client.post("/api/v1/auth/register", json={})
+    assert response.status_code == 429
+    assert response.json()["code"] == "11004"

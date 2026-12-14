@@ -1,0 +1,68 @@
+import hashlib
+import secrets
+
+from pwdlib import PasswordHash
+from redis.asyncio import Redis
+from sqlalchemy.ext.asyncio import AsyncSession
+from starlette.concurrency import run_in_threadpool
+
+from app.common.errors import BusinessError
+from app.modules.auth import repository
+from app.modules.auth.schemas import AccountData, Credentials
+
+SESSION_TTL = 7 * 24 * 60 * 60
+_passwords = PasswordHash.recommended()
+_dummy_hash = _passwords.hash(secrets.token_urlsafe())
+
+
+async def register(db: AsyncSession, credentials: Credentials) -> AccountData:
+    digest = await run_in_threadpool(_passwords.hash, credentials.password.get_secret_value())
+    async with db.begin():
+        account = await repository.create_account(db, credentials.email, digest)
+        if account is None:
+            raise BusinessError(409, "11002", "这个邮箱已注册，请直接登录。")
+    return AccountData(id=account.id, email=account.email)
+
+
+async def login(db: AsyncSession, credentials: Credentials) -> AccountData:
+    account = await repository.by_email(db, credentials.email)
+    valid = await run_in_threadpool(
+        _passwords.verify,
+        credentials.password.get_secret_value(),
+        account.password_hash if account else _dummy_hash,
+    )
+    if not valid or account is None:
+        raise BusinessError(401, "11001", "邮箱或密码有误，请重新输入。")
+    return AccountData(id=account.id, email=account.email)
+
+
+async def limit_attempts(redis: Redis, client: str) -> None:
+    key = f"two_to:auth:attempts:{hashlib.sha256(client.encode()).hexdigest()}"
+    async with redis.pipeline() as pipe:
+        attempts, _ = await pipe.incr(key).expire(key, 60, nx=True).execute()
+    if attempts > 30:
+        raise BusinessError(429, "11004", "尝试次数过多，请一分钟后再试。")
+
+
+def _key(token: str) -> str:
+    return "two_to:auth:session:" + hashlib.sha256(token.encode()).hexdigest()
+
+
+async def start_session(redis: Redis, account: AccountData, previous: str | None) -> str:
+    token = secrets.token_urlsafe(32)
+    async with redis.pipeline() as pipe:
+        if previous:
+            pipe.delete(_key(previous))
+        pipe.set(_key(token), account.model_dump_json(), ex=SESSION_TTL)
+        await pipe.execute()
+    return token
+
+
+async def read_session(redis: Redis, token: str | None) -> AccountData | None:
+    data = await redis.get(_key(token)) if token else None
+    return AccountData.model_validate_json(data) if data else None
+
+
+async def end_session(redis: Redis, token: str | None) -> None:
+    if token:
+        await redis.delete(_key(token))

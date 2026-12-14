@@ -8,6 +8,7 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException
 from starlette.middleware.base import RequestResponseEndpoint
 
+from app.common.errors import BusinessError
 from app.common.responses import ApiResponse
 
 logger = logging.getLogger("two_to")
@@ -30,7 +31,13 @@ def install_http_handlers(app: FastAPI) -> None:
         request.state.logger = logging.LoggerAdapter(logger, {"log_id": request.state.log_id})
         response = await call_next(request)
         response.headers["X-Log-Id"] = request.state.log_id
+        response.headers.setdefault("Cache-Control", "no-store")
         return response
+
+    @app.exception_handler(BusinessError)
+    async def business_error(request: Request, exc: BusinessError) -> JSONResponse:
+        request.state.logger.warning("业务请求失败 code=%s", exc.code)
+        return error_response(request, exc.status, exc.code, exc.message)
 
     @app.exception_handler(HTTPException)
     async def http_error(request: Request, exc: HTTPException) -> JSONResponse:
