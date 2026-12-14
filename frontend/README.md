@@ -1,6 +1,6 @@
 # Two-To 前端
 
-前端使用 React、TypeScript 和 Vite，已接入 React Router、TanStack Query 和 Tailwind CSS。根路径进入登录页，有有效会话时自动打开个人空间。
+前端使用 React、TypeScript 和 Vite，已接入 React Router、TanStack Query 和 Tailwind CSS。根路径展示养宠阶段选择，有有效会话时自动打开个人空间。
 
 [项目进度](../README.md#工程初始化) · [前端协作规则](AGENTS.md)
 
@@ -20,7 +20,7 @@ npm run dev
 | `npm run lint` | ESLint 检查 |
 | `npm run format:check` | 检查格式，`npm run format` 可自动修正 |
 | `npm run typecheck` | TypeScript 严格类型检查 |
-| `npm test` | Vitest 路由渲染测试 |
+| `npm test` | Vitest 路由、匹配规则和日记测试 |
 | `npm run build` | 类型检查和生产构建，输出至 `dist/` |
 | `npm run api:generate` | 用 uv 加载本地 FastAPI 应用，从 OpenAPI 生成类型，无需启动服务 |
 | `npm run test:e2e` | Playwright 自动启动独立的 Vite（5174）和 FastAPI（8001），验证桌面和手机视口 |
@@ -31,10 +31,17 @@ npm run dev
 
 | 路径 | 用途 |
 | --- | --- |
+| `/` | 游客选择「我还没养宠」或「我已经养宠」，也可以登录、注册或体验示例 |
+| `/match` | 免登录测评、查看猫狗品种与准备事项、修改回答和选定意向 |
 | `/login`、`/register` | 邮箱登录或创建账号，桌面左右分栏，手机上下排列 |
-| `/app` | 登录后建档、写文字日记、查看时光轴和那年今日 |
+| `/app` | 未建档时选择测评或直接建档，已有档案时显示日记、时光轴和那年今日 |
+| `/app/new` | 登录后为宠物建档，品种选填。已有档案时返回个人空间 |
 | `/demo` | 免登录体验奶糖的日记和照片对比，试写只保留在本页 |
 | `/system/health` | 检查前端到 API 的连接，支持重试 |
+
+测评使用前端规则对三种猫和三种狗排序。只想养猫时，第四题询问对叫声的接受度。选择狗狗或还没想好时，第四题询问日常户外活动。报告单独列出需要先解决的照护条件。题目、排序规则与品种资料放在 `features/matching/`，配图放在 `assets/matching/`。
+
+答题进度和意向通过 `sessionStorage` 在同一标签页内恢复，游客和各账号分开保存。用户选择「我已接它回家，去建档」后，登录或注册页会保留 `next=profile` 和可识别的 `breed` 标识。只有提交建档表单时才将实际品种写入档案。
 
 ## 目录结构
 

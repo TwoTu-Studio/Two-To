@@ -61,7 +61,7 @@ uv run --locked alembic current
 uv run --locked alembic check
 ```
 
-基线 `0001` 只记录迁移版本。`0002` 创建 `user_account`、`pet_profile` 和 `diary_entry` 三张表。新增 ORM 模型时继承 `app.db.base.Base`，并在 `migrations/env.py` 导入对应模型模块。执行 `uv run --locked alembic revision --autogenerate -m "变更说明"`，检查升级和回退逻辑后再执行迁移。应用启动不会自动修改表结构。
+基线 `0001` 只记录迁移版本。`0002` 创建 `user_account`、`pet_profile` 和 `diary_entry` 三张表。迁移 `0003` 为 `pet_profile` 添加可空的 `breed` 字段，旧档案的品种保留为空。新增 ORM 模型时继承 `app.db.base.Base`，并在 `migrations/env.py` 导入对应模型模块。执行 `uv run --locked alembic revision --autogenerate -m "变更说明"`，检查升级和回退逻辑后再执行迁移。应用启动不会自动修改表结构。
 
 ### 开发与测试
 
