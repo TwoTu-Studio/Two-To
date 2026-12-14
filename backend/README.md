@@ -1,6 +1,6 @@
 # Two-To 后端
 
-后端使用 Python 3.13 和 FastAPI，采用模块化单体架构。当前提供应用工厂、环境设置和空的 `/api/v1` 路由。业务模块、数据库和 Agent 仅预留包结构。
+后端使用 Python 3.13 和 FastAPI，采用模块化单体架构。当前提供环境设置、健康检查、统一响应和请求日志。数据库和 Agent 仅预留包结构。
 
 [项目进度](../README.md#工程初始化) · [后端协作规则](AGENTS.md)
 
@@ -13,9 +13,11 @@ uv sync --locked
 uv run --locked uvicorn app.main:app --reload
 ```
 
-默认监听 `127.0.0.1:8000`。打开 [Swagger UI](http://127.0.0.1:8000/docs) 或 [OpenAPI JSON](http://127.0.0.1:8000/openapi.json) 检查启动结果。当前没有注册业务接口，`paths` 为空，根路径和未注册路径返回 404。
+默认监听 `127.0.0.1:8000`。打开 [Swagger UI](http://127.0.0.1:8000/docs) 或 [OpenAPI JSON](http://127.0.0.1:8000/openapi.json) 查看接口。通过 [GET /api/v1/system/health](http://127.0.0.1:8000/api/v1/system/health) 检查连接，根路径和未注册路径返回 404。
 
 默认配置无需外部服务。若要自定义文档标题，参考 [.env.example](.env.example) 在 `.env` 中设置 `TWO_TO_APP_NAME` 后重启。
+
+健康检查返回 `data.status`、`data.serviceName` 和 UTC 时间 `data.serverTime`。每次请求生成独立的 `logId`，它同时出现在响应体、`X-Log-Id` 响应头及应用日志里。修改接口后，在 `frontend/` 运行 `npm run api:generate` 同步类型。
 
 ```sh
 uv run --locked ruff check
@@ -65,4 +67,4 @@ backend/
 
 Uvicorn 运行 FastAPI，Pydantic Settings 加载并校验配置。未来接入数据层时使用本机 PostgreSQL 17 和 Redis 8。助手业务放入 `modules/assistant/`，模型调用和工具放入 `agents/`，SSE 传输流式事件。
 
-Ruff 检查代码，pytest 目前验证应用配置、OpenAPI 和路由前缀。新增业务测试时隔离数据库和 Redis，助手调用使用模拟模型。环境和接口示例见[工程约定](../docs/development/工程约定.md)。
+Ruff 检查代码，pytest 验证应用配置、OpenAPI、路由前缀、健康检查、日志关联与错误响应。新增业务测试时隔离数据库和 Redis，助手调用使用模拟模型。环境和接口示例见[工程约定](../docs/development/工程约定.md)。
