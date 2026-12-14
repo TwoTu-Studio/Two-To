@@ -1,11 +1,144 @@
 @import 'tailwindcss';
 
 @theme {
-  --color-canvas: #faf9f5;
-  --color-ink: #253830;
-  --color-accent: #ba582f;
-  --color-muted: #61716a;
-  --color-line: #e4e7e1;
+  --color-canvas: #faf9f6;
+  --color-ink: #342c24;
+  --color-accent: #a24c28;
+  --color-muted: #716960;
+  --color-line: #e4dfd7;
   --color-success: #22825c;
-  --color-failure: #bf3829;
+  --color-failure: #b0372b;
+  --font-display: 'Songti SC', STSong, 'Noto Serif CJK SC', SimSun, serif;
+}
+
+body {
+  background: var(--color-canvas);
+  color: var(--color-ink);
+  font-family: 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+button:not(:disabled),
+select {
+  cursor: pointer;
+}
+button:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 4px;
+}
+svg {
+  flex-shrink: 0;
+}
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  font:
+    600 32px/1 Baskerville,
+    'Times New Roman',
+    serif;
+  letter-spacing: -1.7px;
+  white-space: nowrap;
+}
+.brand svg {
+  width: 44px;
+  height: 32px;
+}
+.primary,
+.secondary,
+.link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  font-size: 15px;
+  font-weight: 500;
+}
+.primary,
+.secondary {
+  min-height: 46px;
+  border-radius: 10px;
+  padding: 0 22px;
+  transition: background 0.15s;
+}
+.primary {
+  background: var(--color-ink);
+  color: white;
+}
+.primary:not(:disabled):hover {
+  background: #553d2a;
+}
+.secondary {
+  background: white;
+  border: 1px solid var(--color-line);
+}
+.secondary:hover {
+  background: var(--color-canvas);
+}
+.link {
+  color: var(--color-accent);
+}
+.link:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+label {
+  display: block;
+  font-size: 14px;
+  font-weight: 500;
+  margin-bottom: 9px;
+}
+.field {
+  background: white;
+  border: 1px solid #dcd7cf;
+  border-radius: 10px;
+  width: 100%;
+  min-width: 0;
+  min-height: 50px;
+  padding: 12px 15px;
+  font-size: 15px;
+}
+.field::placeholder,
+.field input::placeholder {
+  color: #918a81;
+}
+.field:focus,
+.field:focus-within {
+  border-color: var(--color-accent);
+  outline: 2px solid #a24c2818;
+  outline-offset: 0;
+}
+.feedback {
+  color: var(--color-failure);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.feedback small {
+  display: block;
+  margin-top: 4px;
+  color: var(--color-muted);
+  font-family: monospace;
+}
+.feedback .link {
+  margin-top: 10px;
+}
+@media (max-width: 760px) {
+  .brand {
+    font-size: 26px;
+    gap: 5px;
+  }
+  .brand svg {
+    width: 34px;
+  }
+  .field {
+    font-size: 16px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
 }

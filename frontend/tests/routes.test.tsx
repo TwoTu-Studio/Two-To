@@ -4,15 +4,30 @@ import { MemoryRouter } from 'react-router'
 import { expect, test } from 'vitest'
 import { AppRoutes } from '@/routes'
 
-test('the root route renders without a backend', () => {
-  const html = renderToStaticMarkup(
+function render(route: string) {
+  return renderToStaticMarkup(
     <QueryClientProvider client={new QueryClient()}>
-      <MemoryRouter initialEntries={['/']}>
+      <MemoryRouter initialEntries={[route]}>
         <AppRoutes />
       </MemoryRouter>
     </QueryClientProvider>,
   )
+}
 
-  expect(html).toContain('Two-To')
-  expect(html).toContain('正在检查连接')
+test('public pages render without a backend', () => {
+  const login = render('/login')
+  expect(login).toContain('欢迎回来')
+  expect(login).toContain('current-password')
+  expect(login).toContain('/register')
+  const register = render('/register')
+  expect(register).toContain('确认密码')
+  expect(register).toContain('new-password')
+  expect(render('/demo')).toContain('纸箱')
+  expect(render('/system/health')).toContain('正在检查连接')
+})
+
+test('no diary or account information while opening a protected page', () => {
+  const html = render('/app')
+  expect(html).toContain('正在打开你的空间')
+  expect(html).not.toContain('奶糖')
 })

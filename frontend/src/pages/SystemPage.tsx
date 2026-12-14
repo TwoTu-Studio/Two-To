@@ -1,7 +1,7 @@
 import { PawPrint } from 'lucide-react'
 import { ConnectionCheck } from '@/features/system/ConnectionCheck'
 
-export function IndexPage() {
+export function SystemPage() {
   return (
     <main className="grid min-h-dvh place-items-center bg-canvas px-4 py-10 text-ink">
       <div className="w-full max-w-[30rem]">

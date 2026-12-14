@@ -10,7 +10,7 @@ test('renders the real FastAPI response through the development proxy', async ({
     if (new URL(request.url()).pathname === health) checks++
   })
 
-  await page.goto('/')
+  await page.goto('/system/health')
   await expect(page.getByRole('heading', { name: 'Two-To' })).toBeVisible()
   await expect(page.getByRole('status')).toHaveText('后端连接正常')
   await expect(page.getByText('Two-To E2E', { exact: true })).toBeVisible()
@@ -37,7 +37,7 @@ test('renders the real FastAPI response through the development proxy', async ({
 test('hides stale results on a network failure and retries against the real API', async ({
   page,
 }) => {
-  await page.goto('/')
+  await page.goto('/system/health')
   await expect(page.getByRole('status')).toHaveText('后端连接正常')
   await page.route(health, (route) => route.abort())
   await page.getByRole('button', { name: '重新检查' }).click()
@@ -62,7 +62,7 @@ for (const { status, code, reason } of [
         json: { code, message: '服务暂时不可用', data: null, logId: 'test-id' },
       }),
     )
-    await page.goto('/')
+    await page.goto('/system/health')
     await expect(page.getByRole('status')).toHaveText('连接失败')
     await expect(page.getByRole('alert')).toContainText(reason)
     await expect(page.getByRole('alert')).toContainText('test-id')

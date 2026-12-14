@@ -1,11 +1,23 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { BrowserRouter } from 'react-router'
-import { AppRoutes } from '@/routes'
 import '@/styles/index.css'
+import { AppRoutes } from '@/routes'
+import { ApiError } from '@/api/request'
+import { accountKey } from '@/features/auth/account'
 
-const queryClient = new QueryClient()
+function handleExpiredSession(error: Error) {
+  if (error instanceof ApiError && error.code === '11003') {
+    queryClient.setQueryData(accountKey, null)
+    queryClient.removeQueries({ queryKey: ['space'] })
+  }
+}
+const queryClient = new QueryClient({
+  queryCache: new QueryCache({ onError: handleExpiredSession }),
+  mutationCache: new MutationCache({ onError: handleExpiredSession }),
+  defaultOptions: { mutations: { networkMode: 'always' }, queries: { networkMode: 'always' } },
+})
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

@@ -44,10 +44,163 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/api/v1/auth/register': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** 注册并登录 */
+    post: operations['register']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/auth/login': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** 登录 */
+    post: operations['login']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/auth/current': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** 读取当前会话 */
+    post: operations['getCurrentAccount']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/auth/logout': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** 退出登录 */
+    post: operations['logout']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/pet/detail': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** 读取当前账号的宠物档案 */
+    post: operations['getMyPet']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/pet/create': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** 新建宠物档案 */
+    post: operations['createPet']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/growth/create': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** 写入成长日记 */
+    post: operations['createDiaryEntry']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/growth/list': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** 查询日记与往年同日的记录 */
+    post: operations['listDiaryEntries']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
 }
 export type webhooks = Record<string, never>
 export interface components {
   schemas: {
+    /** AccountData */
+    AccountData: {
+      /** Id */
+      id: number
+      /** Email */
+      email: string
+    }
+    /** ApiResponse[AccountData] */
+    ApiResponse_AccountData_: {
+      /** Code */
+      code: string
+      /** Message */
+      message: string
+      data: components['schemas']['AccountData']
+      /** Logid */
+      logId: string
+    }
     /** ApiResponse[DependencyData] */
     ApiResponse_DependencyData_: {
       /** Code */
@@ -55,6 +208,26 @@ export interface components {
       /** Message */
       message: string
       data: components['schemas']['DependencyData']
+      /** Logid */
+      logId: string
+    }
+    /** ApiResponse[EntryData] */
+    ApiResponse_EntryData_: {
+      /** Code */
+      code: string
+      /** Message */
+      message: string
+      data: components['schemas']['EntryData']
+      /** Logid */
+      logId: string
+    }
+    /** ApiResponse[EntryPage] */
+    ApiResponse_EntryPage_: {
+      /** Code */
+      code: string
+      /** Message */
+      message: string
+      data: components['schemas']['EntryPage']
       /** Logid */
       logId: string
     }
@@ -79,6 +252,49 @@ export interface components {
       /** Logid */
       logId: string
     }
+    /** ApiResponse[PetData] */
+    ApiResponse_PetData_: {
+      /** Code */
+      code: string
+      /** Message */
+      message: string
+      data: components['schemas']['PetData']
+      /** Logid */
+      logId: string
+    }
+    /** ApiResponse[Union[AccountData, NoneType]] */
+    ApiResponse_Union_AccountData__NoneType__: {
+      /** Code */
+      code: string
+      /** Message */
+      message: string
+      data: components['schemas']['AccountData'] | null
+      /** Logid */
+      logId: string
+    }
+    /** ApiResponse[Union[PetData, NoneType]] */
+    ApiResponse_Union_PetData__NoneType__: {
+      /** Code */
+      code: string
+      /** Message */
+      message: string
+      data: components['schemas']['PetData'] | null
+      /** Logid */
+      logId: string
+    }
+    /** Credentials */
+    Credentials: {
+      /**
+       * Email
+       * Format: email
+       */
+      email: string
+      /**
+       * Password
+       * Format: password
+       */
+      password: string
+    }
     /** DependencyData */
     DependencyData: {
       /**
@@ -91,6 +307,48 @@ export interface components {
        * @enum {string}
        */
       redis: 'ok' | 'unavailable'
+    }
+    /** EntryData */
+    EntryData: {
+      /** Petid */
+      petId: number
+      /**
+       * Eventdate
+       * Format: date
+       */
+      eventDate: string
+      /** Content */
+      content: string
+      /** Id */
+      id: number
+    }
+    /** EntryPage */
+    EntryPage: {
+      /** Pagenum */
+      pageNum: number
+      /** Pagesize */
+      pageSize: number
+      /** Total */
+      total: number
+      /** List */
+      list: components['schemas']['EntryData'][]
+    }
+    /** EntryQuery */
+    EntryQuery: {
+      /** Petid */
+      petId: number
+      /**
+       * Pagenum
+       * @default 1
+       */
+      pageNum: number
+      /**
+       * Pagesize
+       * @default 10
+       */
+      pageSize: number
+      /** Anniversary */
+      anniversary?: string | null
     }
     /** HealthData */
     HealthData: {
@@ -106,6 +364,44 @@ export interface components {
        * Format: date-time
        */
       serverTime: string
+    }
+    /** NewEntry */
+    NewEntry: {
+      /** Petid */
+      petId: number
+      /**
+       * Eventdate
+       * Format: date
+       */
+      eventDate: string
+      /** Content */
+      content: string
+    }
+    /** NewPet */
+    NewPet: {
+      /** Petname */
+      petName: string
+      /**
+       * Species
+       * @enum {string}
+       */
+      species: 'cat' | 'dog' | 'other'
+      /** Arrivaldate */
+      arrivalDate?: string | null
+    }
+    /** PetData */
+    PetData: {
+      /** Petname */
+      petName: string
+      /**
+       * Species
+       * @enum {string}
+       */
+      species: 'cat' | 'dog' | 'other'
+      /** Arrivaldate */
+      arrivalDate?: string | null
+      /** Id */
+      id: number
     }
   }
   responses: never
@@ -179,6 +475,348 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['ApiResponse_DependencyData_']
+        }
+      }
+    }
+  }
+  register: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['Credentials']
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiResponse_AccountData_']
+        }
+      }
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiResponse_NoneType_']
+        }
+      }
+      /** @description Unprocessable Content */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiResponse_NoneType_']
+        }
+      }
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiResponse_NoneType_']
+        }
+      }
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiResponse_NoneType_']
+        }
+      }
+    }
+  }
+  login: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['Credentials']
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiResponse_AccountData_']
+        }
+      }
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiResponse_NoneType_']
+        }
+      }
+      /** @description Unprocessable Content */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiResponse_NoneType_']
+        }
+      }
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiResponse_NoneType_']
+        }
+      }
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiResponse_NoneType_']
+        }
+      }
+    }
+  }
+  getCurrentAccount: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiResponse_Union_AccountData__NoneType__']
+        }
+      }
+    }
+  }
+  logout: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiResponse_NoneType_']
+        }
+      }
+    }
+  }
+  getMyPet: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiResponse_Union_PetData__NoneType__']
+        }
+      }
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiResponse_NoneType_']
+        }
+      }
+    }
+  }
+  createPet: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['NewPet']
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiResponse_PetData_']
+        }
+      }
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiResponse_NoneType_']
+        }
+      }
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiResponse_NoneType_']
+        }
+      }
+      /** @description Unprocessable Content */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiResponse_NoneType_']
+        }
+      }
+    }
+  }
+  createDiaryEntry: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['NewEntry']
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiResponse_EntryData_']
+        }
+      }
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiResponse_NoneType_']
+        }
+      }
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiResponse_NoneType_']
+        }
+      }
+      /** @description Unprocessable Content */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiResponse_NoneType_']
+        }
+      }
+    }
+  }
+  listDiaryEntries: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['EntryQuery']
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiResponse_EntryPage_']
+        }
+      }
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiResponse_NoneType_']
+        }
+      }
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiResponse_NoneType_']
+        }
+      }
+      /** @description Unprocessable Content */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiResponse_NoneType_']
         }
       }
     }
