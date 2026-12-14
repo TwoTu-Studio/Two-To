@@ -1,10 +1,29 @@
 # Two-To 后端
 
-后端计划采用 FastAPI 模块化单体架构，业务和 Agent 在同一服务内运行。当前仅有文档，服务和启动命令尚未初始化。准备本机 Python 3.13、uv、PostgreSQL 17 和 Redis 8，环境与接口示例见[工程约定](../docs/development/工程约定.md)。
+后端使用 Python 3.13 和 FastAPI，采用模块化单体架构。当前提供应用工厂、环境设置和空的 `/api/v1` 路由。业务模块、数据库和 Agent 仅预留包结构。
 
 [项目进度](../README.md#工程初始化) · [后端协作规则](AGENTS.md)
 
-## 目标目录
+## 启动与验证
+
+安装 uv 后，在 `backend/` 中执行以下命令。
+
+```sh
+uv sync --locked
+uv run --locked uvicorn app.main:app --reload
+```
+
+默认监听 `127.0.0.1:8000`。打开 [Swagger UI](http://127.0.0.1:8000/docs) 或 [OpenAPI JSON](http://127.0.0.1:8000/openapi.json) 检查启动结果。当前没有注册业务接口，`paths` 为空，根路径和未注册路径返回 404。
+
+默认配置无需外部服务。若要自定义文档标题，参考 [.env.example](.env.example) 在 `.env` 中设置 `TWO_TO_APP_NAME` 后重启。
+
+```sh
+uv run --locked ruff check
+uv run --locked ruff format --check
+uv run --locked pytest -q
+```
+
+## 目录结构
 
 ```text
 backend/
@@ -12,7 +31,7 @@ backend/
 ├── README.md             后端开发说明
 ├── app/
 │   ├── main.py           创建应用，管理启动和关闭
-│   ├── api/              挂载版本路由，提供接口依赖
+│   ├── api/v1/           挂载版本路由
 │   ├── core/             配置、日志、异常、安全
 │   ├── db/               连接池、会话与事务管理
 │   ├── infrastructure/   Redis、存储和外部服务客户端
@@ -20,9 +39,9 @@ backend/
 │   ├── agents/           Pydantic AI、工具与模型适配
 │   ├── common/           跨模块共用的响应模型、分页等
 │   └── utils/            无业务依赖的通用工具
-├── migrations/           Alembic 迁移
+├── migrations/           接入 Alembic 时创建
 ├── tests/                接口、业务和数据访问测试
-├── alembic.ini
+├── alembic.ini           接入 Alembic 时生成
 ├── pyproject.toml
 └── uv.lock
 ```
@@ -44,6 +63,6 @@ backend/
 
 ## 运行与测试设计
 
-Uvicorn 运行 FastAPI，Pydantic Settings 加载并校验配置。PostgreSQL 持久化业务数据，Redis 提供共享限流。`modules/assistant/` 负责助手业务规则，`agents/` 负责模型调用和工具，SSE 传输流式事件。
+Uvicorn 运行 FastAPI，Pydantic Settings 加载并校验配置。未来接入数据层时使用本机 PostgreSQL 17 和 Redis 8。助手业务放入 `modules/assistant/`，模型调用和工具放入 `agents/`，SSE 传输流式事件。
 
-Ruff 检查代码，pytest 覆盖接口、业务和数据访问。测试环境隔离数据库和 Redis，使用模拟模型即可验证助手调用。
+Ruff 检查代码，pytest 目前验证应用配置、OpenAPI 和路由前缀。新增业务测试时隔离数据库和 Redis，助手调用使用模拟模型。环境和接口示例见[工程约定](../docs/development/工程约定.md)。
