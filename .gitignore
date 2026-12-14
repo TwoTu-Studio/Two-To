@@ -1,0 +1,23 @@
+# Local environment
+.env
+.env.*
+!.env.example
+.DS_Store
+
+# Frontend
+node_modules/
+dist/
+*.tsbuildinfo
+coverage/
+playwright-report/
+test-results/
+npm-debug.log*
+
+# Backend
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
