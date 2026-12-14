@@ -13,4 +13,5 @@ class PetProfile(Timestamped, Base):
     owner_id: Mapped[int] = mapped_column(ForeignKey("user_account.id"), unique=True)
     pet_name: Mapped[str]
     species: Mapped[str]
+    breed: Mapped[str | None]
     arrival_date: Mapped[date | None]

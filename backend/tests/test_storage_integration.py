@@ -141,8 +141,10 @@ def test_pet_diary_belongs_to_signed_in_owner(account_client) -> None:
 
     register()
     pet = {"petName": " 奶糖 ", "species": "cat", "arrivalDate": "2024-04-12"}
+    pet["breed"] = " 中华田园猫 "
     data = client.post("/api/v1/pet/create", json=pet).json()["data"]
     assert data["petName"] == "奶糖"
+    assert data["breed"] == "中华田园猫"
     assert client.post("/api/v1/pet/detail").json()["data"] == data
     assert client.post("/api/v1/pet/create", json=pet).status_code == 409
     query = {"petId": data["id"]}
@@ -160,6 +162,9 @@ def test_pet_diary_belongs_to_signed_in_owner(account_client) -> None:
     assert [item["content"] for item in memories["list"]] == ["刚到家"]
     register()
     assert client.post("/api/v1/pet/detail").json()["data"] is None
+    other = client.post("/api/v1/pet/create", json={"petName": "小白", "species": "dog"})
+    assert other.status_code == 200
+    assert other.json()["data"]["breed"] is None
     for action, body in [("list", query), ("create", entry)]:
         denied = client.post(f"/api/v1/growth/{action}", json=body)
         assert denied.status_code == 404
