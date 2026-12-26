@@ -78,7 +78,9 @@ export function SpacePage({ demo = false, create = false }: { demo?: boolean; cr
               <Link className="space-sample" to="/demo">
                 查看示例
               </Link>
-              <span className="viewer">{account.data?.email ?? account.data?.phone}</span>
+              <span className="viewer">
+                {account.data?.username ?? account.data?.email ?? account.data?.phone}
+              </span>
               <button
                 type="button"
                 className="back-link"

@@ -1,10 +1,9 @@
-"""Browser-bound puzzles and one-time codes. Only registration can create a signup grant."""
+"""Browser-bound, single-use puzzles and contact verification codes."""
 
 import hashlib
 import hmac
 import secrets
 from collections.abc import Awaitable, Callable
-from datetime import UTC, datetime
 from typing import Literal
 
 from redis.asyncio import Redis
@@ -18,14 +17,14 @@ from app.modules.auth.schemas import (
     CaptchaData,
     Contact,
     PuzzleAnswer,
-    RegistrationStatus,
     SendCode,
     SentCode,
     SessionAccount,
+    UsernameInput,
     VerifyCode,
 )
 
-Purpose = Literal["registration", "login", "password", "reset"]
+Purpose = Literal["signup", "login", "password", "reset"]
 ResolveAccount = Callable[[], Awaitable[SessionAccount | None]]
 PREFIX = "two_to:registration:"
 FLOW_TTL = 1800
@@ -106,8 +105,7 @@ async def limit(redis: Redis, scope: str, value: str, maximum: int) -> None:
 
 
 def _namespace(purpose: Purpose) -> str:
-    # Keep existing registration cookies and in-flight codes valid on rollout.
-    return PREFIX if purpose == "registration" else f"{PREFIX}{purpose}:"
+    return f"{PREFIX}{purpose}:"
 
 
 def password_key(address: str) -> str:
@@ -129,7 +127,7 @@ class VerificationFlow:
         self,
         redis: Redis,
         settings: Settings,
-        contact: Contact,
+        contact: Contact | UsernameInput,
         client: str,
         token: str | None,
         *,
@@ -197,7 +195,7 @@ class VerificationFlow:
 
     async def puzzle(self) -> CaptchaData:
         await limit(self.redis, "puzzle", self.client, 30)
-        if self.purpose != "password":
+        if self.purpose not in ("password", "signup"):
             await self._check_quota()
         if not await self.active():
             # Never adopt an unknown caller-supplied cookie as a new flow.
@@ -239,7 +237,7 @@ class VerificationFlow:
         await self._check_quota(reservation=data.captcha_id)
         # Login still gives unknown or unverified contacts the same public countdown.
         digest = "-"
-        if self.purpose == "registration" or account is not None:
+        if account is not None:
             previous = await self.redis.hget(self.recipient + ":code", "digest")
             while True:
                 code = f"{secrets.randbelow(1_000_000):06d}"
@@ -277,9 +275,7 @@ class VerificationFlow:
         await limit(self.redis, "guess", self.target, 10)
         binding = account.binding if account else ""
         grant = ""
-        if self.purpose == "registration":
-            grant = datetime.now(UTC).isoformat()
-        elif self.purpose == "reset":
+        if self.purpose == "reset":
             if not account or not reset_grant:
                 raise BusinessError(400, "11007", "验证码已失效，请重新获取。")
             grant = reset_grant
@@ -323,55 +319,6 @@ class VerificationFlow:
         return SentCode(expires_in=ttl if active else 0, resend_after=max(0, delay))
 
 
-class RegistrationFlow(VerificationFlow):
-    def __init__(
-        self, redis: Redis, settings: Settings, contact: Contact, client: str, token: str | None
-    ):
-        super().__init__(redis, settings, contact, client, token, purpose="registration")
-
-    async def status(self) -> RegistrationStatus:
-        delay = 0
-        if await self.active():
-            delay = max(0, await self.redis.ttl(self.recipient + ":cooldown"))
-            key = self.recipient + ":code"
-            async with self.redis.pipeline() as pipe:
-                pipe.ttl(self.key + ":registered")
-                pipe.ttl(self.key + ":verified")
-                pipe.hget(key, "owner")
-                pipe.ttl(key)
-                registered, verified, owner, ttl = await pipe.execute()
-            if registered > 0:
-                return RegistrationStatus(stage="registered", expires_in=registered)
-            if verified > 0:
-                return RegistrationStatus(
-                    stage="verified",
-                    expires_in=verified,
-                    agreement_version=self.settings.agreement_version,
-                )
-            if owner == self.owner and ttl > 0:
-                return RegistrationStatus(stage="sent", expires_in=ttl, resend_after=delay)
-        return RegistrationStatus(stage="start", resend_after=delay)
-
-    async def take_verification(self) -> datetime | None:
-        if not await self.active():
-            return None
-        value = await self.redis.getdel(self.key + ":verified")
-        return datetime.fromisoformat(value) if value else None
-
-    async def restore(self, verified: datetime) -> None:
-        # A rolled-back insert may be retried, but never extend the original expiry.
-        if await self.active():
-            await self.redis.set(
-                self.key + ":verified",
-                verified.isoformat(),
-                nx=True,
-                exat=int(verified.timestamp()) + GRANT_TTL,
-            )
-
-    async def completed(self) -> None:
-        await self.redis.set(self.key + ":registered", "1", ex=GRANT_TTL)
-
-
-async def clear_flow(redis: Redis, token: str, purpose: Purpose = "registration") -> None:
+async def clear_flow(redis: Redis, token: str, purpose: Purpose) -> None:
     key = _namespace(purpose) + "flow:" + _digest(token)
-    await redis.delete(key, key + ":verified", key + ":registered", key + ":puzzle")
+    await redis.delete(key, key + ":verified", key + ":puzzle")

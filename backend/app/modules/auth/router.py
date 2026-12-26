@@ -11,7 +11,6 @@ from app.modules.auth import password_reset, service
 from app.modules.auth.dependencies import SESSION_COOKIE, RedisClient, current_account
 from app.modules.auth.registration import (
     FLOW_TTL,
-    RegistrationFlow,
     VerificationFlow,
     clear_flow,
     limit,
@@ -23,12 +22,13 @@ from app.modules.auth.schemas import (
     LoginCaptcha,
     PasswordLogin,
     Registration,
-    RegistrationStatus,
+    RegistrationSettings,
     ResetPassword,
     ResetStatus,
     SendCode,
     SentCode,
     SessionAccount,
+    UsernameInput,
     VerifyCode,
 )
 
@@ -53,7 +53,7 @@ async def _issue_cookie(
 
 async def _clear_registration(request: Request, response: Response, redis: RedisClient) -> None:
     if token := request.cookies.get(SIGNUP_COOKIE):
-        await clear_flow(redis, token)
+        await clear_flow(redis, token, "signup")
         response.delete_cookie(SIGNUP_COOKIE, path="/api/v1/auth", httponly=True, samesite="strict")
 
 
@@ -83,80 +83,46 @@ def _set_flow_cookie(request: Request, response: Response, name: str, token: str
     )
 
 
-def _flow(request: Request, redis: RedisClient, contact: Contact) -> RegistrationFlow:
-    return RegistrationFlow(
+def _flow(request: Request, redis: RedisClient, identity: UsernameInput) -> VerificationFlow:
+    return VerificationFlow(
         redis,
         request.app.state.settings,
-        contact,
+        identity,
         request.client.host if request.client else "unknown",
         request.cookies.get(SIGNUP_COOKIE),
+        purpose="signup",
+    )
+
+
+@router.post(
+    "/registration-settings", operation_id="registrationSettings", summary="读取注册协议版本"
+)
+async def registration_settings(request: Request) -> ApiResponse[RegistrationSettings]:
+    return success(
+        request,
+        RegistrationSettings(agreement_version=request.app.state.settings.agreement_version),
     )
 
 
 @router.post(
     "/registration-captcha",
     operation_id="registrationCaptcha",
-    summary="获取注册滑块拼图，刷新后旧图失效",
+    summary="获取用户名注册拼图",
     responses=registration_errors,
 )
 async def registration_captcha(
-    contact: Contact, request: Request, response: Response, redis: RedisClient
+    identity: UsernameInput, request: Request, response: Response, redis: RedisClient
 ) -> ApiResponse[CaptchaData]:
-    flow = _flow(request, redis, contact)
-    request.app.state.registration_delivery.require_channel(contact.channel)
+    flow = _flow(request, redis, identity)
     puzzle = await flow.puzzle()
     _set_flow_cookie(request, response, SIGNUP_COOKIE, flow.token)
     return success(request, puzzle)
 
 
 @router.post(
-    "/send-registration-code",
-    operation_id="sendRegistrationCode",
-    summary="校验拼图并发送注册邮件或短信",
-    responses=registration_errors,
-)
-async def send_registration_code(
-    data: SendCode, request: Request, redis: RedisClient
-) -> ApiResponse[SentCode]:
-    result = await _flow(request, redis, data).send(data, request.app.state.registration_delivery)
-    request.state.logger.info("注册验证码发送已受理 channel=%s", data.channel)
-    return success(request, result, "验证码发送已受理")
-
-
-@router.post(
-    "/verify-registration-code",
-    operation_id="verifyRegistrationCode",
-    summary="验证联系方式，已有账号转登录",
-    responses=registration_errors,
-)
-async def verify_registration_code(
-    data: VerifyCode, request: Request, db: Database, redis: RedisClient
-) -> ApiResponse[RegistrationStatus]:
-    flow = _flow(request, redis, data)
-    await flow.verify(data)
-    status = await service.registration_status(db, flow)
-    request.state.logger.info("注册验证码验证成功 channel=%s", data.channel)
-    return success(request, status)
-
-
-@router.post(
-    "/registration-status",
-    operation_id="registrationStatus",
-    summary="恢复本次注册步骤与倒计时",
-    responses=errors,
-)
-async def registration_status(
-    contact: Contact, request: Request, db: Database, redis: RedisClient
-) -> ApiResponse[RegistrationStatus]:
-    flow = _flow(request, redis, contact)
-    await limit(redis, "status", flow.client, 60)
-    return success(request, await service.registration_status(db, flow))
-
-
-@router.post(
     "/register",
     operation_id="register",
-    summary="使用已验证的联系方式和协议版本注册并登录",
+    summary="使用用户名、密码、拼图和协议版本注册并登录",
     dependencies=[Depends(_limit)],
     responses={**registration_errors, 409: {"model": ApiResponse[None]}},
 )
@@ -170,12 +136,12 @@ async def register(
     flow = _flow(request, redis, credentials)
     account = await service.register(db, credentials, flow)
     try:
-        await flow.completed()
+        await _clear_registration(request, response, redis)
         await _clear_login(request, response, redis)
         await _issue_cookie(request, response, redis, account)
     except (RedisError, OSError):
         raise BusinessError(503, "11012", "账号已创建，请使用刚设置的密码登录。") from None
-    request.state.logger.info("账号注册成功 channel=%s", credentials.channel)
+    request.state.logger.info("用户名注册成功")
     return success(request, account, "注册成功")
 
 
@@ -298,9 +264,8 @@ async def login(
     db: Database,
     redis: RedisClient,
 ) -> ApiResponse[AccountData]:
-    flow = _flow(request, redis, credentials) if request.cookies.get(SIGNUP_COOKIE) else None
     challenge = _login_flow(request, redis, credentials, "password")
-    account = await service.login(db, credentials, flow, challenge)
+    account = await service.login(db, credentials, challenge)
     return await _finish_login(request, response, redis, account, challenge)
 
 

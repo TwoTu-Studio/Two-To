@@ -379,3 +379,10 @@
     font-size: 12px;
   }
 }
+
+.username-hint {
+  margin-top: 6px;
+  color: var(--muted, #74675c);
+  font-size: 12px;
+  line-height: 1.6;
+}

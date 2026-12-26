@@ -84,13 +84,22 @@ NewPassword = Annotated[
 ]
 
 
-class Registration(Credentials):
-    password: NewPassword
-    agreement_version: str | None = Field(
-        default=None,
-        max_length=64,
-        description="用户明确同意后回传的协议版本，缺失或过期不创建账号",
-    )
+class UsernameInput(ApiModel):
+    model_config = ConfigDict(extra="forbid", hide_input_in_errors=True)
+    username: str = Field(min_length=3, max_length=32, pattern="^[a-zA-Z][a-zA-Z0-9_]{2,31}$")
+
+    @field_validator("username")
+    @classmethod
+    def normalize_username(cls, value: str) -> str:
+        return value.lower()
+
+    @property
+    def address(self) -> str:
+        return self.username
+
+
+class RegistrationSettings(ApiModel):
+    agreement_version: str
 
 
 class ResetPassword(Contact):
@@ -132,6 +141,12 @@ class SendCode(Contact, PuzzleAnswer):
     pass
 
 
+class Registration(UsernameInput):
+    password: NewPassword
+    agreement_version: str = Field(min_length=1, max_length=64)
+    captcha: PuzzleAnswer
+
+
 class LoginCaptcha(Contact):
     purpose: Literal["code", "password"] = "code"
 
@@ -156,15 +171,9 @@ class VerifyCode(Contact):
         return value
 
 
-class RegistrationStatus(ApiModel):
-    stage: Literal["start", "sent", "verified", "login", "registered"]
-    expires_in: int = 0
-    resend_after: int = 0
-    agreement_version: str | None = None
-
-
 class AccountData(ApiModel):
     id: int
+    username: str | None = None
     email: str | None = None
     phone: str | None = Field(default=None, description="仅返回脱敏手机号")
 

@@ -7,58 +7,62 @@ import type { ContactBody } from './contact'
 
 type Schema = components['schemas']
 export type Puzzle = Schema['CaptchaData']
-export type Stage = Schema['RegistrationStatus'] | Schema['ResetStatus']
+export type Stage = Schema['ResetStatus']
 
-// Mutations carry a browser-bound cookie. Never replay an OTP or puzzle in the background.
 const options = { gcTime: 0, retry: false, networkMode: 'always' } as const
-export function useVerificationRequests(mode: 'register' | 'reset') {
-  const reset = mode === 'reset'
+
+export function useSignupPuzzle() {
+  return useMutation({
+    ...options,
+    mutationFn: (username: string) =>
+      unwrap(
+        api.POST('/api/v1/auth/registration-captcha', {
+          body: { username },
+          signal: AbortSignal.timeout(12000),
+        }),
+      ),
+  })
+}
+
+export function useVerificationRequests() {
   const captcha = useMutation({
     ...options,
     mutationFn: (body: ContactBody) =>
       unwrap(
-        api.POST(
-          reset ? '/api/v1/auth/reset-password-captcha' : '/api/v1/auth/registration-captcha',
-          { body, signal: AbortSignal.timeout(12000) },
-        ),
+        api.POST('/api/v1/auth/reset-password-captcha', {
+          body,
+          signal: AbortSignal.timeout(12000),
+        }),
       ),
   })
   const send = useMutation({
     ...options,
     mutationFn: (body: Schema['SendCode']) =>
       unwrap(
-        api.POST(
-          reset ? '/api/v1/auth/send-reset-password-code' : '/api/v1/auth/send-registration-code',
-          {
-            body,
-            signal: AbortSignal.timeout(30000),
-          },
-        ),
+        api.POST('/api/v1/auth/send-reset-password-code', {
+          body,
+          signal: AbortSignal.timeout(30000),
+        }),
       ),
   })
   const verify = useMutation({
     ...options,
     mutationFn: (body: Schema['VerifyCode']) =>
-      unwrap<Stage>(
-        api.POST(
-          reset
-            ? '/api/v1/auth/verify-reset-password-code'
-            : '/api/v1/auth/verify-registration-code',
-          {
-            body,
-            signal: AbortSignal.timeout(12000),
-          },
-        ),
+      unwrap(
+        api.POST('/api/v1/auth/verify-reset-password-code', {
+          body,
+          signal: AbortSignal.timeout(12000),
+        }),
       ),
   })
   const status = useMutation({
     ...options,
     mutationFn: (body: ContactBody) =>
-      unwrap<Stage>(
-        api.POST(
-          reset ? '/api/v1/auth/reset-password-status' : '/api/v1/auth/registration-status',
-          { body, signal: AbortSignal.timeout(12000) },
-        ),
+      unwrap(
+        api.POST('/api/v1/auth/reset-password-status', {
+          body,
+          signal: AbortSignal.timeout(12000),
+        }),
       ),
   })
   return { captcha, send, verify, status }

@@ -40,10 +40,7 @@ def post(client, operation, body):
 
 
 def create_user(client, verify, contact=EMAIL):
-    verify(contact)
-    return post(
-        client, "register", {**contact, "password": ORIGINAL, "agreementVersion": "test-v1"}
-    )["data"]
+    return verify(contact, ORIGINAL)
 
 
 def puzzle(client, contact=EMAIL, operation="reset-password-captcha"):
@@ -102,7 +99,8 @@ def test_reset_revokes_all_sessions_and_old_codes_without_signing_in(
 ):
     client = account_client
     account = create_user(client, verified_contact, contact)
-    assert set(account) == {"id", "email", "phone"}
+    assert set(account) == {"id", "email", "phone", "username"}
+    assert account["username"] is None
     first = client.cookies[SESSION_COOKIE]
     # The previous server stored the public account object without a version field.
     client.portal.call(client.app.state.redis.set, service._key(first), json.dumps(account), 600)
@@ -202,7 +200,7 @@ def test_codes_and_grants_require_the_correct_cookie_contact_and_purpose(
     assert post(client, RESET, change())["code"] == "11016"
     body = send(client)
     assert post(client, "login-by-code", body)["code"] == "11007"
-    assert post(client, "verify-registration-code", body)["code"] == "11007"
+    assert post(client, "login-by-code", body)["code"] == "11007"
     assert post(client, VERIFY, {**PHONE, "code": body["code"]})["code"] == "11007"
     token = client.cookies[RESET_COOKIE]
     client.cookies.clear()
@@ -348,10 +346,12 @@ def test_grant_must_still_be_valid_after_hashing(account_client, verified_contac
     client.app.state.reset_notice.send.assert_not_awaited()
 
 
-def test_reset_and_registration_share_contact_and_provider_limits(account_client, verified_contact):
+def test_reset_and_login_share_contact_and_provider_limits(account_client, verified_contact):
     client = account_client
     create_user(client, verified_contact)
     settings = client.app.state.settings
+    challenge = puzzle(client, EMAIL, "login-captcha")
+    assert post(client, "send-login-code", challenge)["code"] == "00000"
     settings.registration_contact_hourly_limit = 1
     assert post(client, "reset-password-captcha", EMAIL)["code"] == "11004"
     settings.registration_contact_hourly_limit = 5

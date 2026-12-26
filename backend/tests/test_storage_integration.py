@@ -66,10 +66,7 @@ def test_pet_diary_belongs_to_signed_in_owner(account_client, verified_contact) 
     client = account_client
 
     def register():
-        credentials = {"email": f"{uuid4().hex}@example.org", "password": uuid4().hex}
-        verified_contact({"email": credentials["email"]})
-        credentials["agreementVersion"] = "test-v1"
-        assert client.post("/api/v1/auth/register", json=credentials).status_code == 200
+        verified_contact({"email": f"{uuid4().hex}@example.org"}, uuid4().hex)
 
     register()
     pet = {"petName": " 奶糖 ", "species": "cat", "arrivalDate": "2024-04-12"}

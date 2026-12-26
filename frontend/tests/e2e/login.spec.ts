@@ -193,7 +193,7 @@ test('if login completed before the connection dropped the session is recovered 
   const other = await page.context().newPage()
   await other.route(auth + 'current', (r) => respond(r, null))
   await other.goto('/register')
-  await expect(other.getByLabel('邮箱地址')).toBeVisible()
+  await expect(other.getByLabel('用户名')).toBeVisible()
   let requests = 0
   await page.route(auth + 'current', (r) => respond(r, requests ? account : null))
   await page.route(auth + 'login-by-code', (r) => {

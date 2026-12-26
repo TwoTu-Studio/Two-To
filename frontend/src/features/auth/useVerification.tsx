@@ -13,16 +13,15 @@ import {
 } from './registration'
 
 type Options = {
-  mode: 'register' | 'reset'
+  mode: 'reset'
   contact: Contact
   submitting: boolean
-  onFinish: (stage: 'registered' | 'login' | 'completed') => void | Promise<void>
-  clearAgreement?: () => void
+  onFinish: (stage: 'completed') => void | Promise<void>
 }
 type Progress =
   | { stage: 'start'; resendAt: number }
   | { stage: 'sent'; expiresAt: number; resendAt: number }
-  | { stage: 'verified'; expiresAt: number; version: string }
+  | { stage: 'verified'; expiresAt: number }
 const start: Progress = { stage: 'start', resendAt: 0 }
 
 export function asError(error: unknown) {
@@ -34,8 +33,8 @@ export function uncertain(error: unknown) {
   )
 }
 
-export function useVerification({ mode, contact, submitting, onFinish, clearAgreement }: Options) {
-  const { captcha, send, verify, status } = useVerificationRequests(mode)
+export function useVerification({ mode, contact, submitting, onFinish }: Options) {
+  const { captcha, send, verify, status } = useVerificationRequests()
   const [progress, setProgress] = useState<Progress>(start)
   const [puzzle, setPuzzle] = useState<Puzzle | null>(null)
   const [code, setCode] = useState('')
@@ -59,7 +58,6 @@ export function useVerification({ mode, contact, submitting, onFinish, clearAgre
     setProgress(start)
     setResume(false)
     setPuzzle(null)
-    clearAgreement?.()
     setError(null)
   }
 
@@ -67,19 +65,12 @@ export function useVerification({ mode, contact, submitting, onFinish, clearAgre
     const time = Date.now()
     const expiresAt = time + next.expiresIn * 1000
     setResume(false)
-    if (next.stage === 'registered' || next.stage === 'login' || next.stage === 'completed') {
+    if (next.stage === 'completed') {
       setCode('')
       await onFinish(next.stage)
     } else if (next.stage === 'verified') {
-      const version = 'agreementVersion' in next ? next.agreementVersion : null
-      if (mode === 'register' && !version) {
-        reset()
-        setError(new ApiError('注册协议已更新，请重新验证联系方式。'))
-        return
-      }
       setCode('')
-      clearAgreement?.()
-      setProgress({ stage: 'verified', version: version ?? '', expiresAt })
+      setProgress({ stage: 'verified', expiresAt })
     } else if (next.stage === 'sent') {
       remember(contact, mode)
       setProgress({ stage: 'sent', expiresAt, resendAt: time + next.resendAfter * 1000 })
@@ -98,12 +89,7 @@ export function useVerification({ mode, contact, submitting, onFinish, clearAgre
     try {
       const next = await status.mutateAsync(body)
       await showStage(next)
-      if (
-        original &&
-        (next.stage === 'start' ||
-          next.stage === progress.stage ||
-          (original instanceof ApiError && original.code === '11009'))
-      ) {
+      if (original && (next.stage === 'start' || next.stage === progress.stage)) {
         setError(original)
       }
     } catch (reason) {
@@ -235,7 +221,7 @@ export function useVerification({ mode, contact, submitting, onFinish, clearAgre
       ) : (
         <p role="status">
           <LoaderCircle size={18} className="motion-safe:animate-spin" />
-          正在恢复{mode === 'register' ? '注册' : '找回密码'}进度…
+          正在恢复找回密码进度…
         </p>
       )}
     </div>

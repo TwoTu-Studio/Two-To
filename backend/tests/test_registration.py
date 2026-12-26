@@ -47,7 +47,12 @@ def test_canonical_contact_and_credentials():
     assert Credentials(email="x@example.org", password="old-1234")
     for password in ("old-1234", " " * 50, "abc123" * 4, "A" * 129):
         with pytest.raises(ValidationError):
-            Registration(email="x@example.org", password=password)
+            Registration(
+                username="demo",
+                password=password,
+                agreement_version="v1",
+                captcha={"captchaId": "1" * 32, "offsetX": 100},
+            )
     assert VerifyCode(phone="13800138000", code="001738")
     for code in ("1234", "abcd12", "１２３４５６", 123456):
         with pytest.raises(ValidationError):
@@ -73,14 +78,12 @@ def test_unconfigured_channels_are_closed():
         paths = client.get("/openapi.json").json()["paths"]
         for op in (
             "registration-captcha",
-            "send-registration-code",
-            "verify-registration-code",
-            "registration-status",
+            "registration-settings",
             "register",
         ):
             assert set(paths["/api/v1/auth/" + op]) == {"post"}
         for contact in ({"email": "private@example.org"}, {"phone": "13800138000"}):
-            response = client.post("/api/v1/auth/registration-captcha", json=contact)
+            response = client.post("/api/v1/auth/login-captcha", json=contact)
             assert response.status_code == 503
             assert response.json()["code"] == "11010"
             assert response.headers["x-log-id"] == response.json()["logId"]

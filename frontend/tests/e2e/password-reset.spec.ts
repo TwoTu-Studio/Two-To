@@ -75,8 +75,7 @@ test('checks mainland numbers and offers registration only after a solved puzzle
   expect(sends).toBe(1)
   await page.getByRole('link', { name: '前往注册' }).click()
   await expect(page).toHaveURL('/register' + suffix)
-  await expect(input).toHaveValue('13800138000')
-  await expect(button(page, '手机号注册')).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByLabel('用户名')).toHaveValue('')
 })
 
 test('unverified contacts cannot reset, and going back only carries the contact', async ({

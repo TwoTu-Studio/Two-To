@@ -11,14 +11,13 @@ from starlette.concurrency import run_in_threadpool
 from app.common.errors import BusinessError
 from app.modules.auth import repository
 from app.modules.auth.models import UserAccount
-from app.modules.auth.registration import RegistrationFlow, VerificationFlow, password_key
+from app.modules.auth.registration import VerificationFlow, password_key
 from app.modules.auth.schemas import (
     AccountData,
     Contact,
     Credentials,
     PasswordLogin,
     Registration,
-    RegistrationStatus,
     SessionAccount,
     VerifyCode,
 )
@@ -34,13 +33,14 @@ def account_data(account: UserAccount) -> SessionAccount:
     masked = f"{phone[:6]}****{phone[-4:]}" if phone else None
     return SessionAccount(
         id=account.id,
+        username=account.username,
         email=account.email,
         phone=masked,
         credential_version=account.credential_version,
     )
 
 
-async def hash_password(credentials: Credentials) -> str:
+async def hash_password(credentials: Credentials | Registration) -> str:
     return await run_in_threadpool(_passwords.hash, credentials.password.get_secret_value())
 
 
@@ -51,28 +51,15 @@ async def replacement_hash(new_password: SecretStr, old_hash: str) -> str:
     return await run_in_threadpool(_passwords.hash, value)
 
 
-async def registration_status(db: AsyncSession, flow: RegistrationFlow) -> RegistrationStatus:
-    status = await flow.status()
-    if status.stage == "verified" and await repository.by_contact(db, flow.contact) is not None:
-        return RegistrationStatus(stage="login")
-    return status
-
-
-async def register(db: AsyncSession, data: Registration, flow: RegistrationFlow) -> SessionAccount:
-    if not data.agreement_version or data.agreement_version != flow.settings.agreement_version:
+async def register(db: AsyncSession, data: Registration, flow: VerificationFlow) -> SessionAccount:
+    if data.agreement_version != flow.settings.agreement_version:
         raise BusinessError(400, "11009", "请阅读并同意当前版本的用户协议与隐私政策。")
-    verified = await flow.take_verification()
-    if verified is None:
-        raise BusinessError(400, "11008", "请先验证当前邮箱或手机号。")
-    try:
-        digest = await hash_password(data)
-        async with db.begin():
-            account = await repository.create_account(db, data, digest, verified)
-    except Exception:
-        await flow.restore(verified)
-        raise
+    await flow.solve(data.captcha)
+    digest = await hash_password(data)
+    async with db.begin():
+        account = await repository.create_account(db, data, digest)
     if account is None:
-        raise BusinessError(409, "11002", "这个邮箱或手机号已注册，请登录原账号。")
+        raise BusinessError(409, "11019", "这个用户名已被使用，请换一个或直接登录。")
     return account_data(account)
 
 
@@ -120,7 +107,6 @@ async def record_login(challenge: VerificationFlow) -> None:
 async def login(
     db: AsyncSession,
     credentials: PasswordLogin,
-    flow: RegistrationFlow | None,
     challenge: VerificationFlow,
 ) -> SessionAccount:
     key = password_key(challenge.contact.address)
@@ -147,11 +133,6 @@ async def login(
             previous = await challenge.redis.get(key + ":network")
             if previous and previous != network:
                 raise BusinessError(400, "11013", "登录网络有变化，请先完成滑块验证。")
-        # Mark a legacy address only after the same browser proves BOTH factors.
-        if flow and credentials.email and account.email_verified_at is None:
-            verified = await flow.take_verification()
-            if verified:
-                account.email_verified_at = verified
         return account_data(account)
 
 

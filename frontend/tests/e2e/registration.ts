@@ -1,4 +1,4 @@
-import { expect, type Page, type Route } from '@playwright/test'
+import { type Page, type Route } from '@playwright/test'
 
 export function respond(
   route: Route,
@@ -30,11 +30,8 @@ export async function mockPuzzle(page: Page, path: string) {
 
 export async function mockRegistration(page: Page) {
   await mockPuzzle(page, '/api/v1/auth/registration-captcha')
-  await page.route('/api/v1/auth/send-registration-code', (r) =>
-    respond(r, { expiresIn: 300, resendAfter: 60 }),
-  )
-  await page.route('/api/v1/auth/verify-registration-code', (r) =>
-    respond(r, { stage: 'verified', expiresIn: 600, resendAfter: 0, agreementVersion: 'test-v1' }),
+  await page.route('/api/v1/auth/registration-settings', (r) =>
+    respond(r, { agreementVersion: 'test-v1' }),
   )
 }
 
@@ -43,15 +40,4 @@ export async function confirmPuzzle(page: Page) {
   await slider.press('End')
   await slider.press('ArrowLeft')
   await slider.press('Enter')
-}
-
-export async function verifyEmail(page: Page, email: string) {
-  await mockRegistration(page)
-  await page.getByLabel('邮箱地址').fill(email)
-  await page.getByRole('button', { name: '获取验证码' }).click()
-  await confirmPuzzle(page)
-  await page.getByLabel('邮箱验证码').fill('012345')
-  await page.getByRole('button', { name: '下一步' }).click()
-  await expect(page.getByRole('heading', { name: '设置密码' })).toBeVisible()
-  await page.getByRole('checkbox').check()
 }

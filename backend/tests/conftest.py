@@ -78,21 +78,29 @@ def account_client(storage_settings, monkeypatch):
 
 @pytest.fixture
 def verified_contact(account_client):
-    def verify(contact):
-        auth = "/api/v1/auth/"
+    """Seed a verified legacy account, independent of the current signup UI."""
+    from datetime import UTC, datetime
+
+    from app.modules.auth.models import UserAccount
+    from app.modules.auth.schemas import Credentials
+
+    def verify(contact, password):
+        credentials = Credentials(**contact, password=password)
         client = account_client
-        captcha_data = client.post(auth + "registration-captcha", json=contact).json()["data"]
-        sent = client.post(
-            auth + "send-registration-code",
-            json={
-                **contact,
-                "captchaId": captcha_data["captchaId"],
-                "offsetX": client.app.state.offset,
-            },
+        digest = client.portal.call(service.hash_password, credentials)
+        now = datetime.now(UTC)
+        client.portal.call(
+            client.app.state.test_connection.execute,
+            UserAccount.__table__.insert().values(
+                email=credentials.email,
+                phone=credentials.phone,
+                password_hash=digest,
+                email_verified_at=now if credentials.email else None,
+                phone_verified_at=now if credentials.phone else None,
+            ),
         )
-        assert sent.status_code == 200
-        code = client.app.state.registration_delivery.send.await_args.args[2]
-        result = client.post(auth + "verify-registration-code", json={**contact, "code": code})
-        assert result.json()["data"]["stage"] == "verified"
+        response = client.post("/api/v1/auth/login", json={**contact, "password": password})
+        assert response.status_code == 200
+        return response.json()["data"]
 
     return verify

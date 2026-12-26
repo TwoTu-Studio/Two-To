@@ -1,4 +1,3 @@
-from datetime import datetime
 from uuid import UUID
 
 from sqlalchemy import func, select, update
@@ -10,15 +9,12 @@ from app.modules.auth.schemas import Contact, Registration
 
 
 async def create_account(
-    db: AsyncSession, data: Registration, password_hash: str, verified_at: datetime
+    db: AsyncSession, data: Registration, password_hash: str
 ) -> UserAccount | None:
     return await db.scalar(
         insert(UserAccount)
         .values(
-            email=data.email,
-            phone=data.phone,
-            email_verified_at=verified_at if data.email else None,
-            phone_verified_at=verified_at if data.phone else None,
+            username=data.username,
             agreement_version=data.agreement_version,
             agreed_at=func.now(),
             password_hash=password_hash,

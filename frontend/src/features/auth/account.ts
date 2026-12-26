@@ -8,7 +8,7 @@ import { remember } from './contact'
 export type AuthMode = 'login' | 'register'
 export type AuthPageMode = AuthMode | 'reset'
 type Login = components['schemas']['PasswordLogin'] | components['schemas']['VerifyCode']
-type Signup = components['schemas']['Registration'] & { agreementVersion: string }
+type Signup = components['schemas']['Registration']
 export const accountKey = ['account'] as const
 
 // Only signal that the shared cookie changed. Never send account details or tokens.
@@ -72,11 +72,12 @@ export function useConfirmSession() {
 export function useAuthenticate<M extends AuthMode>(mode: M) {
   const client = useQueryClient()
   return useMutation({
+    mutationKey: [mode],
     mutationFn: (body: M extends 'register' ? Signup : Login) => {
       const signal = AbortSignal.timeout(20000)
       if ('code' in body) return unwrap(api.POST('/api/v1/auth/login-by-code', { body, signal }))
       return unwrap(
-        mode === 'login'
+        !('agreementVersion' in body)
           ? api.POST('/api/v1/auth/login', { body, signal })
           : api.POST('/api/v1/auth/register', { body, signal }),
       )

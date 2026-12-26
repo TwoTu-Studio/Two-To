@@ -1,6 +1,6 @@
 import { expect, test, type Page, type Route } from '@playwright/test'
 
-import { verifyEmail } from './registration'
+import { mockRegistration, confirmPuzzle } from './registration'
 
 function reply(route: Route, data: unknown) {
   return route.fulfill({ json: { code: '00000', data, message: '操作成功', logId: 'match-test' } })
@@ -24,6 +24,7 @@ test('guests can finish from the home page, compare breeds, then choose when to 
 }) => {
   const writes: unknown[] = []
   let pet: unknown = null
+  await mockRegistration(page)
   await page.route('/api/v1/auth/register', (r) => reply(r, viewer))
   await page.route('/api/v1/pet/detail', (r) => reply(r, pet))
   await page.route('/api/v1/pet/create', (r) => {
@@ -64,10 +65,12 @@ test('guests can finish from the home page, compare breeds, then choose when to 
   await expect(page).toHaveURL(/login\?next=profile&breed=ragdoll$/)
   await page.getByText('立即注册').click()
   await expect(page.getByRole('heading', { name: '创建账号' })).toBeVisible()
-  await verifyEmail(page, viewer.email)
+  await page.getByLabel('用户名').fill('test_user')
+  await page.getByRole('checkbox').check()
   await page.getByLabel('密码', { exact: true }).fill('match-password-123')
   await page.getByLabel('确认密码', { exact: true }).fill('match-password-123')
   await page.getByRole('button', { name: '注册', exact: true }).click()
+  await confirmPuzzle(page)
   await expect(page.getByLabel('品种')).toHaveValue('布偶猫')
   await expect(page.getByRole('radio', { name: '猫咪' })).toBeChecked()
   expect(writes).toEqual([])

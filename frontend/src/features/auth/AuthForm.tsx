@@ -29,12 +29,7 @@ export function AuthForm({ mode, suffix }: { mode: AuthPageMode; suffix: string 
   return (
     <>
       {register ? (
-        <RegistrationForm
-          suffix={suffix}
-          contact={contact}
-          change={setContact}
-          goToLogin={goToLogin}
-        />
+        <RegistrationForm goToLogin={goToLogin} />
       ) : (
         <LoginForm
           suffix={suffix}

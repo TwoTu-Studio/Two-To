@@ -6,6 +6,12 @@ export type Contact = { channel: Channel; value: string }
 export type ContactBody = components['schemas']['Contact']
 export const emptyContact: Contact = { channel: 'email', value: '' }
 
+export function usernameFeedback(value: string) {
+  return /^[a-zA-Z][a-zA-Z0-9_]{2,31}$/.test(value.trim())
+    ? ''
+    : '用户名为 3 至 32 位，以英文字母开头，可含数字和下划线。'
+}
+
 export function phoneInput(raw: string) {
   return raw.trim().replace(/[ -]/g, '').replace(/^\+86/, '')
 }

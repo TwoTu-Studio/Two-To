@@ -25,14 +25,9 @@ PASSWORD = "An afternoon with two cats"
 
 
 def create_user(client, verify, contact):
-    verify(contact)
-    result = client.post(
-        AUTH + "register",
-        json={**contact, "password": PASSWORD, "agreementVersion": "test-v1"},
-    )
-    assert result.status_code == 200
+    account = verify(contact, PASSWORD)
     client.post(AUTH + "logout")
-    return result.json()["data"]
+    return account
 
 
 def puzzle(client, contact, purpose="code"):
@@ -80,7 +75,7 @@ def test_login_by_code_and_password_share_the_account(account_client, verified_c
     assert status(client, normalized)["expiresIn"] > 0
     assert status(client, normalized)["resendAfter"] > 0
     assert client.post(AUTH + "login-captcha", json=normalized).status_code == 429
-    assert client.post(AUTH + "verify-registration-code", json=body).status_code == 400
+    assert client.post(AUTH + "verify-reset-password-code", json=body).status_code == 400
     response = client.post(AUTH + "login-by-code", json={**normalized, "code": body["code"]})
     assert response.json()["data"] == account
     assert "Max-Age=604800" in response.headers["set-cookie"]
@@ -89,7 +84,7 @@ def test_login_by_code_and_password_share_the_account(account_client, verified_c
     assert client.post(AUTH + "current").json()["data"] == account
     assert client.post(AUTH + "login-by-code", json=body).json()["code"] == "11007"
     assert (
-        client.post(AUTH + "registration-status", json=normalized).json()["data"]["stage"]
+        client.post(AUTH + "reset-password-status", json=normalized).json()["data"]["stage"]
         == "start"
     )
     client.post(AUTH + "logout")
@@ -108,7 +103,7 @@ def test_wrong_purpose_cookie_and_contact_cannot_authorize(account_client, verif
         assert client.post(route, json={**EMAIL, **password_puzzle}).json()["code"] == "11005"
         lookup.assert_not_awaited()
     assert client.post(route, json={**body, "email": "other@example.org"}).status_code == 400
-    assert client.post(AUTH + "send-registration-code", json=body).status_code == 400
+    assert client.post(AUTH + "send-reset-password-code", json=body).status_code == 400
     assert client.post(route, json={**body, "offsetX": 0}).json()["code"] == "11005"
     assert client.post(route, json=body).status_code == 400
     client.app.state.login_delivery.send.assert_not_awaited()
