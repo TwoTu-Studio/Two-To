@@ -174,17 +174,23 @@ export function useVerification({ mode, contact, submitting, onFinish }: Options
     }
   }
 
-  async function verifyCode(currentPassword?: string) {
+  async function verifyCode(currentPassword?: string, replace = false) {
     if (!/^\d{6}$/.test(code)) return setError(new ApiError('请输入收到的 6 位数字验证码。'))
     try {
-      const next = await verify.mutateAsync({
-        ...body,
-        code,
-        ...(currentPassword ? { currentPassword } : {}),
-      })
+      const payload = { ...body, code }
+      const next = await verify.mutateAsync(
+        mode === 'bind' ? { ...payload, currentPassword, replace } : payload,
+      )
       await showStage(next)
     } catch (reason) {
-      if (reason instanceof ApiError && reason.code === '11007') {
+      if (
+        mode === 'bind' &&
+        reason instanceof ApiError &&
+        ['11002', '11022', '11023'].includes(reason.code ?? '')
+      ) {
+        reset()
+        setError(reason)
+      } else if (reason instanceof ApiError && reason.code === '11007') {
         setCode('')
         await recover(reason)
       } else if (uncertain(reason)) await recover(asError(reason))

@@ -45,9 +45,7 @@ async function reset(page: Page, confirm = password) {
   await button(page, '确认重置').click()
 }
 
-test('checks mainland numbers and offers registration only after a solved puzzle', async ({
-  page,
-}) => {
+test('checks mainland numbers and explains unbound contacts after the puzzle', async ({ page }) => {
   let sends = 0
   await page.route(auth + 'send-reset-password-code', (r) => {
     sends++
@@ -56,7 +54,7 @@ test('checks mainland numbers and offers registration only after a solved puzzle
       captchaId: expect.any(String),
       offsetX: 263,
     })
-    return respond(r, null, 404, '11014', '该手机号尚未注册，请检查手机号码或前往注册。')
+    return respond(r, null, 404, '11014', '该手机号尚未绑定账号，请使用已验证的联系方式。')
   })
   await page.goto('/forgot-password' + suffix)
   await button(page, '手机号找回').click()
@@ -70,12 +68,12 @@ test('checks mainland numbers and offers registration only after a solved puzzle
   expect(sends).toBe(0)
   await button(page, '获取验证码').click()
   await confirmPuzzle(page)
-  await expect(page.getByRole('alert')).toContainText('手机号尚未注册')
+  await expect(page.getByRole('alert')).toContainText('手机号尚未绑定')
   await expect(page.getByRole('alert')).toContainText('registration-log')
   expect(sends).toBe(1)
-  await page.getByRole('link', { name: '前往注册' }).click()
-  await expect(page).toHaveURL('/register' + suffix)
-  await expect(page.getByLabel('用户名')).toHaveValue('')
+  await expect(page.getByRole('link', { name: '前往注册' })).toHaveCount(0)
+  await button(page, '返回登录').click()
+  await expect(page).toHaveURL('/login' + suffix)
 })
 
 test('unverified contacts cannot reset, and going back only carries the contact', async ({

@@ -275,3 +275,19 @@ for (const skip of [true, false]) {
     await expect(page).toHaveURL('/')
   })
 }
+
+test('a legacy account must keep its only login until a username is set', async ({ page }) => {
+  const legacy = { ...account, username: null, emailVerified: true, phoneVerified: false }
+  await page.route(auth + 'current', (r) => respond(r, legacy))
+  await page.route(auth + 'set-username', (r) => respond(r, { ...legacy, username: 'river_12' }))
+  await page.goto('/account/security')
+  await expect(button(page, '解绑邮箱')).toBeDisabled()
+  await expect(page.getByText(/请先设置用户名/)).toBeVisible()
+  await expect(button(page, '换绑邮箱')).toBeEnabled()
+  await button(page, '设置用户名').click()
+  await page.getByLabel('用户名').fill('river_12')
+  await page.getByLabel('密码', { exact: true }).fill(password)
+  await button(page, '确认设置').click()
+  await expect(button(page, '解绑邮箱')).toBeEnabled()
+  await expect(page.getByText(/请先设置用户名/)).toHaveCount(0)
+})

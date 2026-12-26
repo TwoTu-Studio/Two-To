@@ -10,7 +10,10 @@ const answers = new Map<string, number>()
 const inbox = new Map<string, string>()
 const appName = 'Two-To Test ' + randomUUID()
 
-test.beforeAll(async ({ request }) => {
+// Every account lifecycle gets a fresh transaction, Redis prefix and delivery budget.
+test.beforeEach(async ({ request }) => {
+  answers.clear()
+  inbox.clear()
   backend = spawn(
     'uv',
     ['run', '--directory', '../backend', '--locked', 'python', '-m', 'tests.registration_browser'],
@@ -37,7 +40,7 @@ test.beforeAll(async ({ request }) => {
     .toEqual(appName)
 })
 
-test.afterAll(async () => {
+test.afterEach(async () => {
   if (backend.exitCode !== null) return
   const exit = once(backend, 'exit')
   backend.stdin.end()
@@ -94,10 +97,10 @@ for (const mobile of [false, true])
         isMobile: mobile,
         hasTouch: mobile,
       })
-      test('signup, optional verification and login by username and bound contact', async ({
+      test('sign up, bind, log in, recover, replace, unlink and change password', async ({
         page,
       }, testInfo) => {
-        inbox.clear()
+        test.setTimeout(60000)
         const username = 'river_' + randomUUID().slice(0, 8)
         const password = 'A quiet afternoon in the park'
         await page.goto(mobile ? '/register?next=profile&breed=ragdoll' : '/register')
@@ -143,7 +146,12 @@ for (const mobile of [false, true])
         await expect(page.getByRole('heading', { name: '注册成功' })).toBeVisible()
         await page.screenshot({ path: testInfo.outputPath('guide.png'), fullPage: true })
         expect(inbox.size).toBe(0)
-        if (!skip) await bind()
+        if (!skip) {
+          await bind()
+          const other = phone ? '邮箱' : '手机号'
+          await expect(page.getByRole('button', { name: '绑定' + other })).toBeVisible()
+          await page.screenshot({ path: testInfo.outputPath('bound.png'), fullPage: true })
+        }
         await page.getByRole('link', { name: skip ? '暂时跳过' : '继续' }).click()
         await expect(page).toHaveURL(mobile ? /\/app\/new\?breed=ragdoll$/ : /\/app$/)
         await page.reload()
@@ -189,6 +197,73 @@ for (const mobile of [false, true])
         await expect(page).toHaveURL('/')
         await page.getByRole('link', { name: '我的空间' }).click()
         await expect(page.locator('.viewer')).toHaveText(username)
+        const identifier = page.getByLabel('登录账号')
+        const current = page.getByLabel('当前密码', { exact: true })
+        const next = page.getByLabel('新密码', { exact: true })
+        const confirm = page.getByLabel('确认新密码', { exact: true })
+        const recovered = 'After a morning walk by the river'
+        const updated = 'Long afternoon by the lakeside'
+        async function enterPassword(secret: string) {
+          await identifier.fill(username)
+          await page.getByLabel('密码', { exact: true }).fill(secret)
+          await login.click()
+        }
+        await test.step('recover using the verified contact, including across refreshes', async () => {
+          await signOut.click()
+          await identifier.fill(value)
+          await page.getByRole('link', { name: '忘记密码？' }).click()
+          await expect(contact).toHaveValue(value)
+          const code = await getCode(page, channel, mobile, 'reset-password-captcha')
+          await page.reload()
+          await expect(page.getByRole('button', { name: /秒后重发/ })).toBeDisabled()
+          await otp.fill(code)
+          await page.getByRole('button', { name: '下一步' }).click()
+          await expect(next).toBeVisible()
+          await page.reload()
+          await next.fill(recovered)
+          await confirm.fill(recovered)
+          await page.getByRole('button', { name: '确认重置' }).click()
+          await expect(page.getByRole('heading', { name: '密码重置成功' })).toBeVisible()
+          await expect.poll(() => inbox.get(channel)).toMatch(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/)
+          await page.getByRole('button', { name: '返回登录' }).click()
+          await enterPassword(password)
+          await expect(page.getByRole('alert')).toContainText('账号或密码有误')
+          await enterPassword(recovered)
+          await expect(page).toHaveURL('/')
+        })
+        await test.step('replace, cancel an unlink, then unlink the final contact', async () => {
+          await page.getByRole('link', { name: '账号安全' }).click()
+          await page.getByRole('button', { name: '换绑' + method }).click()
+          await contact.fill(phone ? '13700137000' : 'another_' + value)
+          const code = await getCode(page, channel, mobile, 'binding-captcha')
+          await otp.fill(code)
+          await current.fill(recovered)
+          await page.getByRole('button', { name: '确认换绑' }).click()
+          await expect(page.getByText(method + '已换绑', { exact: true })).toBeVisible()
+          const unlink = page.getByRole('button', { name: '解绑' + method })
+          await unlink.click()
+          await expect(page.getByText(/这是最后一种/)).toBeVisible()
+          await page.screenshot({ path: testInfo.outputPath('unlink.png'), fullPage: true })
+          await page.getByRole('button', { name: '取消' }).click()
+          await unlink.click()
+          await current.fill(recovered)
+          await page.getByRole('button', { name: '确认解绑' }).click()
+          await expect(page.getByText(method + '已解绑', { exact: true })).toBeVisible()
+          await page.reload()
+          await expect(page.getByText(/未验证联系方式时/)).toBeVisible()
+        })
+        await test.step('change password without a contact and sign in again', async () => {
+          await page.getByRole('button', { name: '修改密码' }).click()
+          await current.fill(recovered)
+          await next.fill(updated)
+          await confirm.fill(updated)
+          await page.screenshot({ path: testInfo.outputPath('change.png'), fullPage: true })
+          await page.getByRole('button', { name: '确认修改' }).click()
+          await expect(page).toHaveURL('/login')
+          await expect(page.getByText(/密码已修改/)).toBeVisible()
+          await enterPassword(updated)
+          await expect(page).toHaveURL('/')
+        })
       })
     })
   }

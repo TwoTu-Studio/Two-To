@@ -21,6 +21,7 @@ from app.modules.auth.registration import (
     reserve_notice,
 )
 from app.modules.auth.schemas import (
+    ChangePassword,
     Contact,
     ResetPassword,
     ResetStatus,
@@ -47,9 +48,9 @@ async def recipient(db: AsyncSession, contact: Contact) -> SessionAccount:
         account = await repository.by_contact(db, contact)
         if account is None:
             message = (
-                "该邮箱尚未注册，请检查邮箱地址或前往注册。"
+                "该邮箱尚未绑定账号，请使用已验证的联系方式。"
                 if contact.email
-                else "该手机号尚未注册，请检查手机号码或前往注册。"
+                else "该手机号尚未绑定账号，请使用已验证的联系方式。"
             )
             raise BusinessError(404, "11014", message)
         if not service.contact_verified(account, contact):
@@ -116,7 +117,7 @@ async def _replace(
             raise expired()
         if not await repository.replace_password(db, account, data, digest, grant.next_version):
             raise expired()
-        return [address for address in (account.email, account.phone) if address]
+        return [address for address in (account.username, account.email, account.phone) if address]
 
 
 async def reset(
@@ -140,11 +141,38 @@ async def reset(
             logger.warning("重置提交锁释放失败，等待自动过期")
     # The commit has already revoked every old session, code and reset grant.
     # No post-commit cache or delivery failure should encourage another write.
-    try:
-        await flow.redis.delete(*(password_key(a) + ":failures" for a in addresses))
-    except (RedisError, OSError):
-        logger.warning("密码已重置，清理密码错误计数失败")
+    await clear_failures(flow.redis, addresses, logger)
     return grant.account_id
+
+
+async def clear_failures(redis: Redis, addresses: list[str], logger: LoggerAdapter) -> None:
+    try:
+        await redis.delete(*(password_key(a) + ":failures" for a in addresses))
+    except (RedisError, OSError):
+        logger.warning("密码已更新，清理密码错误计数失败")
+
+
+async def change(
+    db: AsyncSession,
+    redis: Redis,
+    viewer: SessionAccount,
+    data: ChangePassword,
+    logger: LoggerAdapter,
+) -> list[Contact]:
+    await limit(redis, "change", str(viewer.id), 10)
+    async with db.begin():
+        user = await service.locked_user(db, viewer)
+        await service.check_current_password(user, data.current_password)
+        user.password_hash = await service.replacement_hash(data.new_password, user.password_hash)
+        user.credential_version = uuid4()
+        addresses = [a for a in (user.username, user.email, user.phone) if a]
+        contacts = []
+        if user.email and user.email_verified_at:
+            contacts.append(Contact(email=user.email))
+        if user.phone and user.phone_verified_at:
+            contacts.append(Contact(phone=user.phone))
+    await clear_failures(redis, addresses, logger)
+    return contacts
 
 
 async def notify(

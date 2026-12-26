@@ -1,9 +1,10 @@
 import { useState } from 'react'
-import { ChevronRight, Mail, Smartphone, ShieldCheck } from 'lucide-react'
+import { KeyRound, ChevronRight, Mail, Smartphone, ShieldCheck } from 'lucide-react'
 import { Link, Navigate, useSearchParams } from 'react-router'
 import { Feedback } from '@/components/Feedback'
 import { Story } from '@/components/Story'
-import { useAccount } from '@/features/auth/account'
+import { SecurityChangeForm, type Change } from '@/features/auth/SecurityChangeForm'
+import { useAccount, useConfirmSession } from '@/features/auth/account'
 import {
   masked,
   pendingContact,
@@ -23,6 +24,7 @@ type Account = components['schemas']['AccountData']
 const labels = { phone: '手机号', email: '邮箱' }
 export function SecurityPage({ guide = false }: { guide?: boolean }) {
   const viewer = useAccount()
+  const [passwordChanged, setPasswordChanged] = useState(false)
   const [search] = useSearchParams()
   const { after, suffix } = authDestination(search)
   if (viewer.isPending)
@@ -37,7 +39,7 @@ export function SecurityPage({ guide = false }: { guide?: boolean }) {
         <Feedback error={viewer.error} retry={() => void viewer.refetch()} />
       </main>
     )
-  if (!viewer.data) return <Navigate to={'/login' + suffix} replace />
+  if (!viewer.data) return <Navigate to={'/login' + suffix} replace state={{ passwordChanged }} />
   return (
     <main className="auth-layout">
       <title>{guide ? '注册成功' : '账号安全'} · Two-To</title>
@@ -49,6 +51,7 @@ export function SecurityPage({ guide = false }: { guide?: boolean }) {
             account={viewer.data}
             guide={guide}
             after={after}
+            onPasswordChanged={() => setPasswordChanged(true)}
           />
         </div>
       </section>
@@ -60,30 +63,56 @@ function SecuritySettings({
   account,
   guide,
   after,
+  onPasswordChanged,
 }: {
   account: Account
   guide: boolean
   after: string
+  onPasswordChanged: () => void
 }) {
-  const viewer = useAccount()
+  const refresh = useConfirmSession()
+  const [editing, setEditing] = useState<Change | null>(null)
   const [target, setTarget] = useState<Contact | null>(() => pendingContact('bind'))
   const [notice, setNotice] = useState('')
   const [choose, setChoose] = useState(false)
   if (choose && !account.username) return <ChooseUsername skip={() => setChoose(false)} />
-  if (target)
+  if (editing) {
+    const display =
+      editing === 'email' && account.email
+        ? masked({ channel: 'email', value: account.email })
+        : (account.phone ?? '')
+    return (
+      <SecurityChangeForm
+        action={editing}
+        onPasswordChanged={onPasswordChanged}
+        value={display}
+        last={editing === 'email' ? !account.phoneVerified : !account.emailVerified}
+        onBack={() => setEditing(null)}
+        onRemoved={() => {
+          setNotice((editing === 'phone' ? '手机号' : '邮箱') + '已解绑')
+          setEditing(null)
+        }}
+      />
+    )
+  }
+  if (target) {
+    const replace = target.channel === 'phone' ? !!account.phoneVerified : !!account.emailVerified
     return (
       <BindingForm
         initial={target}
-        guide={guide}
+        replace={replace}
+        guide={guide && !account.email && !account.phone}
         onBack={() => setTarget(null)}
         onBound={async () => {
-          await viewer.refetch()
-          setNotice(labels[target.channel] + '已绑定')
+          await refresh()
+          setNotice(labels[target.channel] + (replace ? '已换绑' : '已绑定'))
           setTarget(null)
         }}
       />
     )
+  }
   const done = guide && (!!notice || account.emailVerified || account.phoneVerified)
+  const onlyLogin = !account.username && (!account.email || !account.phone)
   function action(channel: Channel) {
     const value = account[channel]
     const verified = channel === 'phone' ? account.phoneVerified : account.emailVerified
@@ -100,9 +129,32 @@ function SecuritySettings({
       </>
     )
     return verified ? (
-      <div className="security-row" key={channel}>
+      <div className="security-row bound-channel" key={channel}>
         {content}
-        <small>已验证</small>
+        <div className="security-actions">
+          <small>已验证</small>
+          <button
+            className="link"
+            aria-label={'换绑' + label}
+            onClick={() => {
+              setNotice('')
+              setTarget({ channel, value: '' })
+            }}
+          >
+            换绑
+          </button>
+          <button
+            className="link"
+            aria-label={'解绑' + label}
+            disabled={onlyLogin}
+            onClick={() => {
+              setNotice('')
+              setEditing(channel)
+            }}
+          >
+            解绑
+          </button>
+        </div>
       </div>
     ) : (
       <button
@@ -129,7 +181,7 @@ function SecuritySettings({
         <p className="subtitle">
           {done
             ? '现在可以使用已验证的联系方式登录和找回密码。'
-            : '绑定手机号或邮箱，方便验证码登录和找回密码。任选一种即可。'}
+            : '绑定一种联系方式，即可用验证码登录或找回密码。'}
         </p>
       ) : (
         <div className="security-id">
@@ -146,14 +198,30 @@ function SecuritySettings({
           {notice}
         </p>
       )}
-      {!done && (
+      {(!guide || !account.emailVerified || !account.phoneVerified) && (
         <div className="security-options">
-          {action('phone')}
-          {action('email')}
+          {(!guide || !account.phoneVerified) && action('phone')}
+          {(!guide || !account.emailVerified) && action('email')}
+          {!guide && (
+            <button
+              className="security-row"
+              onClick={() => {
+                setNotice('')
+                setEditing('password')
+              }}
+            >
+              <KeyRound size={21} aria-hidden />
+              <span>修改密码</span>
+              <ChevronRight size={19} aria-hidden />
+            </button>
+          )}
         </div>
       )}
+      {!guide && onlyLogin && (
+        <p className="security-warning">请先设置用户名或绑定另一种联系方式，再解绑。</p>
+      )}
       {!account.emailVerified && !account.phoneVerified && !done && (
-        <p className="security-warning">未绑定并验证联系方式时，忘记密码将无法自助找回。</p>
+        <p className="security-warning">未验证联系方式时，无法自助找回密码。</p>
       )}
       {guide ? (
         <Link

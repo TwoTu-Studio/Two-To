@@ -20,6 +20,7 @@ from app.modules.auth.schemas import (
     BindContact,
     BindingStatus,
     CaptchaData,
+    ChangePassword,
     Contact,
     LoginCaptcha,
     PasswordLogin,
@@ -31,6 +32,7 @@ from app.modules.auth.schemas import (
     SentCode,
     SessionAccount,
     SetUsername,
+    UnbindContact,
     UsernameInput,
     VerifyCode,
 )
@@ -227,7 +229,7 @@ async def send_login_code(
         resolve_account=lambda: service.verified_account(db, data),
     )
     request.state.logger.info("登录验证码申请已受理 channel=%s", data.channel)
-    return success(request, result, "若该联系方式已注册并验证，请查收登录验证码。")
+    return success(request, result, "若该联系方式已绑定并验证，请查收登录验证码。")
 
 
 @router.post(
@@ -342,11 +344,13 @@ async def binding_captcha(
     responses=binding_errors,
 )
 async def send_binding_code(
-    data: SendCode, request: Request, redis: RedisClient, viewer: Viewer
+    data: SendCode, request: Request, redis: RedisClient, viewer: Viewer, db: Database
 ) -> ApiResponse[SentCode]:
     flow = _binding_flow(request, redis, data)
     result = await flow.send(
-        data, request.app.state.binding_delivery, resolve_account=lambda: binding.resolve(viewer)
+        data,
+        request.app.state.binding_delivery,
+        resolve_account=lambda: binding.recipient(db, viewer, data),
     )
     request.state.logger.info("绑定验证码已受理 channel=%s", data.channel)
     return success(request, result)
@@ -367,16 +371,93 @@ async def binding_status(
 @router.post(
     "/bind-contact",
     operation_id="bindContact",
-    summary="验证并绑定邮箱或手机号",
+    summary="验证并绑定或更换邮箱、手机号",
     dependencies=[Depends(_limit)],
     responses=binding_errors,
 )
 async def bind_contact(
-    data: BindContact, request: Request, redis: RedisClient, viewer: Viewer, db: Database
+    data: BindContact,
+    request: Request,
+    response: Response,
+    redis: RedisClient,
+    viewer: Viewer,
+    db: Database,
 ) -> ApiResponse[BindingStatus]:
-    await binding.bind(db, viewer, _binding_flow(request, redis, data), data)
+    account = await binding.bind(db, viewer, _binding_flow(request, redis, data), data)
+    if data.replace:
+        await _renew_after_change(request, response, redis, account)
     request.state.logger.info("已绑定联系方式 channel=%s", data.channel)
     return success(request, BindingStatus(stage="completed"))
+
+
+async def _renew_after_change(
+    request: Request, response: Response, redis: RedisClient, account: SessionAccount
+) -> None:
+    try:
+        await _issue_cookie(request, response, redis, account)
+    except (RedisError, OSError):
+        raise BusinessError(503, "11024", "联系方式已更新，请重新登录。") from None
+
+
+@router.post(
+    "/unbind-contact",
+    operation_id="unbindContact",
+    summary="确认当前密码并解绑联系方式",
+    dependencies=[Depends(_limit)],
+    responses=binding_errors,
+)
+async def unbind_contact(
+    data: UnbindContact,
+    request: Request,
+    response: Response,
+    redis: RedisClient,
+    viewer: Viewer,
+    db: Database,
+) -> ApiResponse[AccountData]:
+    await limit(redis, "unbind", str(viewer.id), 10)
+    account = await binding.unbind(db, viewer, data)
+    await _renew_after_change(request, response, redis, account)
+    request.state.logger.info("已解绑联系方式 channel=%s", data.channel)
+    return success(request, account)
+
+
+@router.post(
+    "/change-password",
+    operation_id="changePassword",
+    summary="核验当前密码并更新密码，退出所有设备",
+    dependencies=[Depends(_limit)],
+    responses=binding_errors,
+)
+async def change_password(
+    data: ChangePassword,
+    request: Request,
+    response: Response,
+    tasks: BackgroundTasks,
+    redis: RedisClient,
+    viewer: Viewer,
+    db: Database,
+) -> ApiResponse[ResetStatus]:
+    contacts = await password_reset.change(db, redis, viewer, data, request.state.logger)
+    response.delete_cookie(SESSION_COOKIE, path="/api/v1", httponly=True, samesite="strict")
+    for contact in contacts:
+        _schedule_notice(tasks, request, redis, contact)
+    request.state.logger.info("当前账号密码已更新，旧会话已失效")
+    return success(request, ResetStatus(stage="completed"), "密码已修改，请重新登录。")
+
+
+def _schedule_notice(
+    tasks: BackgroundTasks, request: Request, redis: RedisClient, contact: Contact
+) -> None:
+    tasks.add_task(
+        password_reset.notify,
+        request.app.state.reset_notice,
+        redis,
+        request.app.state.settings,
+        contact.channel,
+        contact.address,
+        datetime.now(UTC),
+        request.state.logger,
+    )
 
 
 def _reset_flow(request: Request, redis: RedisClient, contact: Contact) -> VerificationFlow:
@@ -475,16 +556,7 @@ async def reset_password(
     account_id = await password_reset.reset(db, data, flow, request.state.logger)
     if session and session.id == account_id:
         response.delete_cookie(SESSION_COOKIE, path="/api/v1", httponly=True, samesite="strict")
-    tasks.add_task(
-        password_reset.notify,
-        request.app.state.reset_notice,
-        redis,
-        request.app.state.settings,
-        data.channel,
-        data.address,
-        datetime.now(UTC),
-        request.state.logger,
-    )
+    _schedule_notice(tasks, request, redis, data)
     request.state.logger.info("密码重置成功，旧会话已失效 channel=%s", data.channel)
     return success(
         request,

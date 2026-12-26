@@ -63,3 +63,28 @@ button.security-row:hover {
   margin-top: 24px;
   padding: 8px;
 }
+
+.security-actions {
+  display: grid;
+  grid-template-columns: repeat(2, auto);
+  gap: 3px 12px;
+}
+.security-actions small {
+  grid-column: span 2;
+  text-align: right;
+}
+.security-actions button {
+  font-size: 14px;
+  padding: 5px 0;
+}
+.security-actions button:disabled {
+  color: var(--color-muted);
+  cursor: not-allowed;
+}
+.security-settings .security-options + .primary {
+  margin-top: 24px;
+}
+.security-settings bdi,
+.auth-form .subtitle bdi {
+  overflow-wrap: anywhere;
+}

@@ -165,7 +165,7 @@ def test_missing_account_only_disclosed_after_one_valid_puzzle(account_client, c
         assert post(client, SEND, request)["code"] == "11005"
         lookup.assert_not_awaited()
         result = post(client, SEND, puzzle(client, contact))
-        assert result["code"] == "11014" and "尚未注册" in result["message"]
+        assert result["code"] == "11014" and "尚未绑定" in result["message"]
         lookup.assert_awaited_once()
     assert state(client, contact) == {"stage": "start", "expiresIn": 0, "resendAfter": 0}
     assert post(client, RESET, change(contact))["code"] == "11016"

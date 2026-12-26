@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, useNavigate } from 'react-router'
+import { Link, useNavigate, useLocation } from 'react-router'
 import type { AuthPageMode } from './account'
 import { emptyContact, pendingContact, remember } from './contact'
 import { LoginForm } from './LoginForm'
@@ -10,21 +10,17 @@ export function AuthForm({ mode, suffix }: { mode: AuthPageMode; suffix: string 
   const register = mode === 'register'
   const navigate = useNavigate()
   const [contact, setContact] = useState(() => pendingContact(mode) ?? emptyContact)
-  const [notice, setNotice] = useState('')
+  const { state } = useLocation()
+  const [notice, setNotice] = useState(
+    state?.passwordChanged ? '密码已修改，请使用新密码重新登录。' : '',
+  )
   function goToLogin(message: string) {
     remember(null)
     setNotice(message)
     void navigate('/login' + suffix, { replace: true })
   }
   if (mode === 'reset') {
-    return (
-      <ResetPasswordForm
-        contact={contact}
-        change={setContact}
-        suffix={suffix}
-        goToLogin={goToLogin}
-      />
-    )
+    return <ResetPasswordForm contact={contact} change={setContact} goToLogin={goToLogin} />
   }
   return (
     <>

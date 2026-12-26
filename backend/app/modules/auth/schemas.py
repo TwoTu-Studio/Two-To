@@ -123,7 +123,8 @@ class RegistrationSettings(ApiModel):
     agreement_version: str
 
 
-class ResetPassword(Contact):
+class PasswordPair(ApiModel):
+    model_config = ConfigDict(extra="forbid", hide_input_in_errors=True)
     new_password: NewPassword
     confirm_password: SecretStr = Field(min_length=15, max_length=128)
 
@@ -132,6 +133,23 @@ class ResetPassword(Contact):
         if self.new_password != self.confirm_password:
             raise ValueError("两次输入的密码不一致")
         return self
+
+
+class ResetPassword(PasswordPair, Contact):
+    pass
+
+
+CurrentPassword = Annotated[SecretStr, Field(min_length=8, max_length=128)]
+
+
+class ChangePassword(PasswordPair):
+    current_password: CurrentPassword
+
+
+class UnbindContact(ApiModel):
+    model_config = ConfigDict(extra="forbid", hide_input_in_errors=True)
+    channel: Literal["email", "phone"]
+    current_password: CurrentPassword
 
 
 class ResetStatus(ApiModel):
@@ -199,7 +217,8 @@ class VerifyCode(Contact):
 
 
 class BindContact(VerifyCode):
-    current_password: SecretStr | None = Field(default=None, min_length=8, max_length=128)
+    current_password: CurrentPassword | None = None
+    replace: bool = Field(default=False, strict=True)
 
 
 class BindingStatus(ApiModel):

@@ -120,3 +120,29 @@ export function useSetUsername() {
     },
   })
 }
+
+type SecurityChange =
+  components['schemas']['ChangePassword'] | components['schemas']['UnbindContact']
+
+export function useSecurityChange(onPasswordChanged: () => void) {
+  const client = useQueryClient()
+  return useMutation({
+    retry: false,
+    gcTime: 0,
+    networkMode: 'always',
+    mutationFn: async (body: SecurityChange) => {
+      const signal = AbortSignal.timeout(20000)
+      if ('newPassword' in body) {
+        await unwrap(api.POST('/api/v1/auth/change-password', { body, signal }))
+        return null
+      }
+      return unwrap(api.POST('/api/v1/auth/unbind-contact', { body, signal }))
+    },
+    onSuccess: async (account) => {
+      await client.cancelQueries({ queryKey: accountKey })
+      if (account === null) onPasswordChanged()
+      client.setQueryData(accountKey, account)
+      sessionChanged(client)
+    },
+  })
+}

@@ -141,7 +141,7 @@ export function PasswordField({
   const [visible, setVisible] = useState(false)
   const label = current ? '当前密码' : (confirm ? '确认' : '') + (reset ? '新密码' : '密码')
   const newPassword = register || reset
-  const id = confirm ? 'confirm' : 'password'
+  const id = current ? 'currentPassword' : confirm ? 'confirm' : 'password'
   return (
     <div>
       <div className="auth-field-heading">

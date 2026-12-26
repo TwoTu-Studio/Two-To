@@ -2,6 +2,7 @@ import os
 from unittest.mock import patch
 
 import pytest
+from redis.exceptions import RedisError
 
 from app.common.errors import BusinessError
 from app.modules.auth import registration
@@ -162,3 +163,136 @@ def test_binding_and_login_share_provider_budget(account_client):
     send(c)
     assert post(c, "login-captcha", {"email": "other@example.org"})["code"] == "11010"
     assert post(c, "reset-password-captcha", EMAIL)["code"] == "11010"
+
+
+NEW_PASSWORD = "A longer walk beyond the river"
+CHANGE = {"currentPassword": PASSWORD, "newPassword": NEW_PASSWORD, "confirmPassword": NEW_PASSWORD}
+
+
+def test_change_password_without_contacts_and_revoke_sessions(account_client):
+    c = account_client
+    assert post(c, "change-password", CHANGE)["code"] == "11003"
+    user = register(c)
+    token = c.cookies[SESSION_COOKIE]
+    assert post(c, "change-password", {**CHANGE, "confirmPassword": PASSWORD})["code"] == "10001"
+    assert (
+        post(c, "change-password", {**CHANGE, "currentPassword": "wrong-pass"})["code"] == "11001"
+    )
+    assert (
+        post(
+            c, "change-password", {**CHANGE, "newPassword": PASSWORD, "confirmPassword": PASSWORD}
+        )["code"]
+        == "11017"
+    )
+    assert post(c, "current")["data"] == user
+    assert post(c, "change-password", CHANGE)["code"] == "00000"
+    c.app.state.reset_notice.send.assert_not_awaited()
+    assert SESSION_COOKIE not in c.cookies
+    c.cookies.set(SESSION_COOKIE, token, domain="testserver.local", path="/api/v1")
+    assert post(c, "current")["data"] is None
+    assert post(c, "login", {"username": "river_12", "password": PASSWORD})["code"] == "11001"
+    assert post(c, "login", {"username": "river_12", "password": NEW_PASSWORD})["data"] == user
+
+
+def reset_code(c, contact):
+    challenge = post(c, "reset-password-captcha", contact)["data"]
+    result = post(
+        c,
+        "send-reset-password-code",
+        {**contact, "captchaId": challenge["captchaId"], "offsetX": c.app.state.offset},
+    )
+    return result["code"]
+
+
+@pytest.mark.parametrize(
+    "contact,new,channel",
+    [
+        (EMAIL, {"email": "replacement@example.org"}, "email"),
+        (PHONE, {"phone": "13900139000"}, "phone"),
+    ],
+)
+def test_replace_then_unbind_revokes_codes_and_sessions(account_client, contact, new, channel):
+    c = account_client
+    user = register(c)
+    assert post(c, "bind-contact", send(c, contact))["code"] == "00000"
+    assert reset_code(c, contact) == "00000"
+    code = c.app.state.reset_delivery.send.await_args.args[2]
+    assert (
+        post(c, "verify-reset-password-code", {**contact, "code": code})["data"]["stage"]
+        == "verified"
+    )
+    first = c.cookies[SESSION_COOKIE]
+    replacement = {**send(c, new), "replace": True}
+    assert post(c, "bind-contact", replacement)["code"] == "11021"
+    assert (
+        post(c, "bind-contact", {**replacement, "currentPassword": "wrong-pass"})["code"] == "11001"
+    )
+    assert post(c, "bind-contact", {**replacement, "currentPassword": PASSWORD})["code"] == "00000"
+    assert c.cookies[SESSION_COOKIE] != first
+    assert post(c, "current")["data"]["id"] == user["id"]
+    assert post(c, "reset-password-status", contact)["data"]["stage"] != "verified"
+    assert (
+        post(
+            c,
+            "reset-password",
+            {**contact, "newPassword": NEW_PASSWORD, "confirmPassword": NEW_PASSWORD},
+        )["code"]
+        == "11016"
+    )
+    assert post(c, "login", {**contact, "password": PASSWORD})["code"] == "11001"
+    assert post(c, "login", {**new, "password": PASSWORD})["data"]["id"] == user["id"]
+    assert reset_code(c, new) == "00000"
+    pending = c.app.state.reset_delivery.send.await_args.args[2]
+    args = {"channel": channel, "currentPassword": PASSWORD}
+    assert post(c, "unbind-contact", {**args, "currentPassword": "wrong-pass"})["code"] == "11001"
+    assert post(c, "unbind-contact", args)["data"] == user
+    assert post(c, "verify-reset-password-code", {**new, "code": pending})["code"] == "11007"
+    assert post(c, "login", {**new, "password": PASSWORD})["code"] == "11001"
+    assert post(c, "login", {"username": "river_12", "password": PASSWORD})["data"] == user
+    c.cookies.clear()
+    c.cookies.set(SESSION_COOKIE, first, domain="testserver.local", path="/api/v1")
+    assert post(c, "current")["data"] is None
+
+
+def test_legacy_account_cannot_lose_its_last_login(account_client, verified_contact):
+    c = account_client
+    user = verified_contact(EMAIL, PASSWORD)
+    assert (
+        post(c, "unbind-contact", {"channel": "email", "currentPassword": PASSWORD})["code"]
+        == "11025"
+    )
+    assert post(c, "current")["data"] == user
+
+
+def test_change_password_revokes_both_contacts_and_notifies(account_client):
+    c = account_client
+    register(c)
+    assert post(c, "bind-contact", send(c))["code"] == "00000"
+    assert (
+        post(c, "bind-contact", {**send(c, PHONE), "currentPassword": PASSWORD})["code"] == "00000"
+    )
+    assert post(c, "change-password", CHANGE)["code"] == "00000"
+    assert c.app.state.reset_notice.send.await_count == 2
+    for contact in [EMAIL, PHONE]:
+        assert post(c, "login", {**contact, "password": PASSWORD})["code"] == "11001"
+        assert post(c, "login", {**contact, "password": NEW_PASSWORD})["code"] == "00000"
+
+
+@pytest.mark.parametrize("contact", [EMAIL, PHONE])
+def test_same_contact_is_rejected_before_delivery(account_client, verified_contact, contact):
+    c = account_client
+    user = verified_contact(contact, PASSWORD)
+    assert post(c, "send-binding-code", puzzle(c, contact))["code"] == "11023"
+    c.app.state.binding_delivery.send.assert_not_awaited()
+    assert post(c, "current")["data"] == user
+
+
+def test_committed_unlink_requires_login_if_renewal_fails(account_client):
+    c = account_client
+    user = register(c)
+    assert post(c, "bind-contact", send(c))["code"] == "00000"
+    with patch("app.modules.auth.service.start_session", side_effect=RedisError()):
+        args = {"channel": "email", "currentPassword": PASSWORD}
+        assert post(c, "unbind-contact", args)["code"] == "11024"
+    assert post(c, "current")["data"] is None
+    assert post(c, "login", {"username": "river_12", "password": PASSWORD})["data"] == user

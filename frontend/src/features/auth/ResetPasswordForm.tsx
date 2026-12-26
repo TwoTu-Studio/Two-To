@@ -1,25 +1,16 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { ArrowLeft, ArrowRight, Check, CircleCheck, ShieldCheck } from 'lucide-react'
-import { Link } from 'react-router'
 import { ApiError } from '@/api/request'
 import { Feedback } from '@/components/Feedback'
 import { usePasswordResetComplete } from './account'
 import { CodeField, ContactFields, PasswordField, Submit } from './AuthFields'
-import {
-  contactBody,
-  masked,
-  passwordFeedback,
-  remember,
-  validateContact,
-  type Contact,
-} from './contact'
+import { contactBody, masked, passwordFeedback, validateContact, type Contact } from './contact'
 import { useResetPassword } from './registration'
 import { asError, uncertain, useVerification } from './useVerification'
 
 type Props = {
   contact: Contact
   change: (contact: Contact) => void
-  suffix: string
   goToLogin: (message: string) => void
 }
 
@@ -44,7 +35,7 @@ function ResetSuccess({ login }: { login: () => void }) {
   )
 }
 
-export function ResetPasswordForm({ contact, change, suffix, goToLogin }: Props) {
+export function ResetPasswordForm({ contact, change, goToLogin }: Props) {
   const [completed, setCompleted] = useState(false)
   const form = useRef<HTMLFormElement>(null)
   const mutation = useResetPassword()
@@ -160,7 +151,9 @@ export function ResetPasswordForm({ contact, change, suffix, goToLogin }: Props)
         {restoring || (
           <>
             <p className="subtitle">
-              {verified ? '请设置一个与原密码不同的新密码。' : '使用注册时的邮箱或手机号验证身份。'}
+              {verified
+                ? '请设置一个与原密码不同的新密码。'
+                : '使用账号已绑定并验证的邮箱或手机号。未绑定时无法自助找回密码。'}
             </p>
             <fieldset disabled={busy} onChange={() => setError(null)}>
               {verified ? (
@@ -224,22 +217,11 @@ export function ResetPasswordForm({ contact, change, suffix, goToLogin }: Props)
                 retry={issue === '11018' ? () => void recover() : undefined}
               />
             )}
-            {issue === '11014' ? (
-              <Link
-                className="primary"
-                to={'/register' + suffix}
-                replace
-                onClick={() => remember(null)}
-              >
-                前往注册 <ArrowRight aria-hidden size={18} />
-              </Link>
-            ) : (
-              <Submit
-                label={actionLabel()}
-                busy={busy}
-                disabled={(!verified && !code && progress.stage === 'start') || issue === '11018'}
-              />
-            )}
+            <Submit
+              label={actionLabel()}
+              busy={busy}
+              disabled={(!verified && !code && progress.stage === 'start') || issue === '11018'}
+            />
           </>
         )}
       </form>

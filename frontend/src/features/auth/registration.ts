@@ -51,16 +51,11 @@ export function useVerificationRequests(mode: 'bind' | 'reset') {
   })
   const verify = useMutation({
     ...options,
-    mutationFn: (body: Schema['BindContact']) =>
-      unwrap(
-        api.POST(
-          binding ? '/api/v1/auth/bind-contact' : '/api/v1/auth/verify-reset-password-code',
-          {
-            body,
-            signal: AbortSignal.timeout(12000),
-          },
-        ),
-      ),
+    mutationFn: async (body: Schema['BindContact'] | Schema['VerifyCode']) => {
+      const signal = AbortSignal.timeout(12000)
+      if ('replace' in body) return unwrap(api.POST('/api/v1/auth/bind-contact', { body, signal }))
+      return unwrap(api.POST('/api/v1/auth/verify-reset-password-code', { body, signal }))
+    },
   })
   const status = useMutation({
     ...options,
