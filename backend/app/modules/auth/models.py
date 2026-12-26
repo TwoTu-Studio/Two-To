@@ -10,10 +10,16 @@ from app.db.base import Base, Timestamped
 class UserAccount(Timestamped, Base):
     __tablename__ = "user_account"
     __table_args__ = (
-        CheckConstraint("email IS NOT NULL OR phone IS NOT NULL", name="ck_account_contact"),
+        CheckConstraint(
+            "username IS NOT NULL OR email IS NOT NULL OR phone IS NOT NULL",
+            name="ck_account_identity",
+        ),
+        CheckConstraint("username ~ '^[a-z][a-z0-9_]{2,31}$'", name="ck_account_username"),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
+    # Legacy accounts choose their own username after login.
+    username: Mapped[str | None] = mapped_column(unique=True)
     email: Mapped[str | None] = mapped_column(unique=True)
     phone: Mapped[str | None] = mapped_column(unique=True)
     password_hash: Mapped[str]
