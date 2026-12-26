@@ -41,6 +41,8 @@ def account_client(storage_settings, monkeypatch):
     # Capture puzzle solutions and provider messages only inside the test harness.
     app.state.registration_delivery = Mock(spec=RegistrationDelivery)
     app.state.login_delivery = Mock(spec=RegistrationDelivery)
+    app.state.reset_delivery = Mock(spec=RegistrationDelivery)
+    app.state.reset_notice = Mock(spec=RegistrationDelivery)
     render = captcha.make_puzzle
 
     def capture():

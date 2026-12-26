@@ -1,8 +1,17 @@
 import re
-from typing import Literal, Self
+from typing import Annotated, Literal, Self
+from uuid import UUID
 
 import phonenumbers
-from pydantic import ConfigDict, EmailStr, Field, SecretStr, field_validator, model_validator
+from pydantic import (
+    AfterValidator,
+    ConfigDict,
+    EmailStr,
+    Field,
+    SecretStr,
+    field_validator,
+    model_validator,
+)
 
 from app.common.responses import ApiModel
 
@@ -51,33 +60,54 @@ class Credentials(Contact):
     password: SecretStr = Field(min_length=8, max_length=128)
 
 
+def check_password(value: SecretStr) -> SecretStr:
+    password = value.get_secret_value().strip().casefold()
+    if (
+        len(set(password)) < 4
+        or password
+        in {
+            "123456789012345",
+            "1234567890123456",
+            "12345678901234567890",
+            "qwertyuiopasdfgh",
+            "qwertyuiopasdfghjkl",
+            "password12345678",
+        }
+        or re.fullmatch(r"(.{1,8})\1+", password)
+    ):
+        raise ValueError("密码过于常见或重复")
+    return value
+
+
+NewPassword = Annotated[
+    SecretStr, Field(min_length=15, max_length=128), AfterValidator(check_password)
+]
+
+
 class Registration(Credentials):
-    password: SecretStr = Field(min_length=15, max_length=128)
+    password: NewPassword
     agreement_version: str | None = Field(
         default=None,
         max_length=64,
         description="用户明确同意后回传的协议版本，缺失或过期不创建账号",
     )
 
-    @field_validator("password")
-    @classmethod
-    def check_password(cls, value: SecretStr) -> SecretStr:
-        password = value.get_secret_value().strip().casefold()
-        if (
-            len(set(password)) < 4
-            or password
-            in {
-                "123456789012345",
-                "1234567890123456",
-                "12345678901234567890",
-                "qwertyuiopasdfgh",
-                "qwertyuiopasdfghjkl",
-                "password12345678",
-            }
-            or re.fullmatch(r"(.{1,8})\1+", password)
-        ):
-            raise ValueError("密码过于常见或重复")
-        return value
+
+class ResetPassword(Contact):
+    new_password: NewPassword
+    confirm_password: SecretStr = Field(min_length=15, max_length=128)
+
+    @model_validator(mode="after")
+    def passwords_match(self) -> Self:
+        if self.new_password != self.confirm_password:
+            raise ValueError("两次输入的密码不一致")
+        return self
+
+
+class ResetStatus(ApiModel):
+    stage: Literal["start", "sent", "verified", "completed"]
+    expires_in: int = 0
+    resend_after: int = 0
 
 
 class CaptchaData(ApiModel):
@@ -137,3 +167,15 @@ class AccountData(ApiModel):
     id: int
     email: str | None = None
     phone: str | None = Field(default=None, description="仅返回脱敏手机号")
+
+
+class SessionAccount(AccountData):
+    """Stored in Redis only. Public account responses omit the internal version."""
+
+    credential_version: UUID | None = None
+
+    @property
+    def binding(self) -> str:
+        if self.credential_version is None:
+            return str(self.id)
+        return f"{self.id}:{self.credential_version}"

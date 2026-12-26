@@ -3,6 +3,7 @@ import secrets
 from ipaddress import ip_address, ip_network
 
 from pwdlib import PasswordHash
+from pydantic import SecretStr
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.concurrency import run_in_threadpool
@@ -10,7 +11,7 @@ from starlette.concurrency import run_in_threadpool
 from app.common.errors import BusinessError
 from app.modules.auth import repository
 from app.modules.auth.models import UserAccount
-from app.modules.auth.registration import RegistrationFlow, VerificationFlow
+from app.modules.auth.registration import RegistrationFlow, VerificationFlow, password_key
 from app.modules.auth.schemas import (
     AccountData,
     Contact,
@@ -18,6 +19,7 @@ from app.modules.auth.schemas import (
     PasswordLogin,
     Registration,
     RegistrationStatus,
+    SessionAccount,
     VerifyCode,
 )
 
@@ -27,14 +29,26 @@ _passwords = PasswordHash.recommended()
 _dummy_hash = _passwords.hash(secrets.token_urlsafe())
 
 
-def account_data(account: UserAccount) -> AccountData:
+def account_data(account: UserAccount) -> SessionAccount:
     phone = account.phone
     masked = f"{phone[:6]}****{phone[-4:]}" if phone else None
-    return AccountData(id=account.id, email=account.email, phone=masked)
+    return SessionAccount(
+        id=account.id,
+        email=account.email,
+        phone=masked,
+        credential_version=account.credential_version,
+    )
 
 
 async def hash_password(credentials: Credentials) -> str:
     return await run_in_threadpool(_passwords.hash, credentials.password.get_secret_value())
+
+
+async def replacement_hash(new_password: SecretStr, old_hash: str) -> str:
+    value = new_password.get_secret_value()
+    if await run_in_threadpool(_passwords.verify, value, old_hash):
+        raise BusinessError(400, "11017", "新密码不能与原密码相同，请重新设置。")
+    return await run_in_threadpool(_passwords.hash, value)
 
 
 async def registration_status(db: AsyncSession, flow: RegistrationFlow) -> RegistrationStatus:
@@ -44,7 +58,7 @@ async def registration_status(db: AsyncSession, flow: RegistrationFlow) -> Regis
     return status
 
 
-async def register(db: AsyncSession, data: Registration, flow: RegistrationFlow) -> AccountData:
+async def register(db: AsyncSession, data: Registration, flow: RegistrationFlow) -> SessionAccount:
     if not data.agreement_version or data.agreement_version != flow.settings.agreement_version:
         raise BusinessError(400, "11009", "请阅读并同意当前版本的用户协议与隐私政策。")
     verified = await flow.take_verification()
@@ -62,18 +76,22 @@ async def register(db: AsyncSession, data: Registration, flow: RegistrationFlow)
     return account_data(account)
 
 
-async def verified_account(db: AsyncSession, contact: Contact) -> AccountData | None:
+def contact_verified(account: UserAccount, contact: Contact) -> bool:
+    return (account.email_verified_at if contact.email else account.phone_verified_at) is not None
+
+
+async def verified_account(db: AsyncSession, contact: Contact) -> SessionAccount | None:
     async with db.begin():
         account = await repository.by_contact(db, contact)
-        if not account:
-            return None
-        verified = account.email_verified_at if contact.email else account.phone_verified_at
-        return account_data(account) if verified else None
+        return account_data(account) if account and contact_verified(account, contact) else None
 
 
-async def login_by_code(db: AsyncSession, data: VerifyCode, flow: VerificationFlow) -> AccountData:
+async def login_by_code(
+    db: AsyncSession, data: VerifyCode, flow: VerificationFlow
+) -> SessionAccount:
+    await flow.require_code()
     account = await verified_account(db, data)
-    await flow.verify(data, account_id=account.id if account else None)
+    await flow.verify(data, account=account)
     if account is None:
         raise BusinessError(400, "11007", "验证码已失效，请重新获取。")
     return account
@@ -90,7 +108,7 @@ def _network(client: str) -> str | None:
 
 
 async def record_login(challenge: VerificationFlow) -> None:
-    key = challenge.prefix + challenge.target
+    key = password_key(challenge.contact.address)
     network = _network(challenge.client)
     async with challenge.redis.pipeline() as pipe:
         pipe.delete(key + ":failures")
@@ -104,8 +122,8 @@ async def login(
     credentials: PasswordLogin,
     flow: RegistrationFlow | None,
     challenge: VerificationFlow,
-) -> AccountData:
-    key = challenge.prefix + challenge.target
+) -> SessionAccount:
+    key = password_key(challenge.contact.address)
     failures = key + ":failures"
     if credentials.captcha:
         await challenge.solve(credentials.captcha)
@@ -149,7 +167,7 @@ def _key(token: str) -> str:
     return AUTH_PREFIX + "session:" + hashlib.sha256(token.encode()).hexdigest()
 
 
-async def start_session(redis: Redis, account: AccountData, previous: str | None) -> str:
+async def start_session(redis: Redis, account: SessionAccount, previous: str | None) -> str:
     token = secrets.token_urlsafe(32)
     async with redis.pipeline() as pipe:
         if previous:
@@ -159,9 +177,20 @@ async def start_session(redis: Redis, account: AccountData, previous: str | None
     return token
 
 
-async def read_session(redis: Redis, token: str | None) -> AccountData | None:
+async def stored_session(redis: Redis, token: str | None) -> SessionAccount | None:
     data = await redis.get(_key(token)) if token else None
-    return AccountData.model_validate_json(data) if data else None
+    return SessionAccount.model_validate_json(data) if data else None
+
+
+async def read_session(db: AsyncSession, redis: Redis, token: str | None) -> AccountData | None:
+    account = await stored_session(redis, token)
+    if account is None:
+        return None
+    async with db.begin():
+        if await repository.has_version(db, account.id, account.credential_version):
+            return account
+    await end_session(redis, token)
+    return None
 
 
 async def end_session(redis: Redis, token: str | None) -> None:

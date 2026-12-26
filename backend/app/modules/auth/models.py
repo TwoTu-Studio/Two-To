@@ -1,4 +1,5 @@
 from datetime import datetime
+from uuid import UUID
 
 from sqlalchemy import CheckConstraint, DateTime
 from sqlalchemy.orm import Mapped, mapped_column
@@ -16,6 +17,8 @@ class UserAccount(Timestamped, Base):
     email: Mapped[str | None] = mapped_column(unique=True)
     phone: Mapped[str | None] = mapped_column(unique=True)
     password_hash: Mapped[str]
+    # NULL matches sessions issued before the first password reset.
+    credential_version: Mapped[UUID | None]
     email_verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     phone_verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     agreement_version: Mapped[str | None]

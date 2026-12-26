@@ -30,6 +30,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     application.state.settings = settings
     application.state.registration_delivery = RegistrationDelivery(settings)
     application.state.login_delivery = RegistrationDelivery(settings, purpose="login")
+    application.state.reset_delivery = RegistrationDelivery(settings, purpose="reset")
+    application.state.reset_notice = RegistrationDelivery(settings, purpose="reset_notice")
     install_http_handlers(application)
     application.include_router(v1_router)
     return application

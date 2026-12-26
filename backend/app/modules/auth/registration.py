@@ -15,17 +15,18 @@ from app.core.config import Settings
 from app.infrastructure.registration_delivery import RegistrationDelivery
 from app.modules.auth import captcha
 from app.modules.auth.schemas import (
-    AccountData,
     CaptchaData,
     Contact,
     PuzzleAnswer,
     RegistrationStatus,
     SendCode,
     SentCode,
+    SessionAccount,
     VerifyCode,
 )
 
-Purpose = Literal["registration", "login", "password"]
+Purpose = Literal["registration", "login", "password", "reset"]
+ResolveAccount = Callable[[], Awaitable[SessionAccount | None]]
 PREFIX = "two_to:registration:"
 FLOW_TTL = 1800
 CODE_TTL = 300
@@ -58,7 +59,8 @@ _PUBLISH = """
 if redis.call('GET', KEYS[1]) ~= ARGV[1] or redis.call('GET', KEYS[2]) ~= ARGV[2] then
     return -1
 end
-redis.call('HSET', KEYS[3], 'owner', ARGV[3], 'digest', ARGV[4], 'left', ARGV[5])
+redis.call('HSET', KEYS[3], 'owner', ARGV[3], 'digest', ARGV[4], 'left', ARGV[5],
+    'binding', ARGV[7])
 redis.call('EXPIRE', KEYS[3], ARGV[6])
 redis.call('DEL', KEYS[4], KEYS[5])
 return redis.call('TTL', KEYS[1])
@@ -76,6 +78,8 @@ return tonumber(x)
 _VERIFY = """
 if redis.call('GET', KEYS[4]) ~= ARGV[5] then return 0 end
 if redis.call('HGET', KEYS[1], 'owner') ~= ARGV[1] then return 0 end
+local binding = redis.call('HGET', KEYS[1], 'binding')
+if binding and binding ~= ARGV[6] then return 0 end
 if redis.call('HGET', KEYS[1], 'digest') ~= ARGV[2] then
     if redis.call('HINCRBY', KEYS[1], 'left', -1) <= 0 then
         redis.call('DEL', KEYS[1])
@@ -106,6 +110,20 @@ def _namespace(purpose: Purpose) -> str:
     return PREFIX if purpose == "registration" else f"{PREFIX}{purpose}:"
 
 
+def password_key(address: str) -> str:
+    return _namespace("password") + _digest(address)
+
+
+async def reserve_notice(redis: Redis, settings: Settings, channel: str) -> None:
+    # A notice counts against the provider budget, but not the user's OTP cooldown.
+    maximum = settings.sms_daily_limit if channel == "sms" else settings.email_daily_limit
+    key = PREFIX + "budget:" + channel
+    async with redis.pipeline() as pipe:
+        count, _ = await pipe.incr(key).expire(key, 86400, nx=True).execute()
+    if count > maximum:
+        raise BusinessError(503, "11010", "安全通知额度已用尽。")
+
+
 class VerificationFlow:
     def __init__(
         self,
@@ -129,21 +147,32 @@ class VerificationFlow:
         self.target = _digest(contact.address)
         self.recipient = f"{self.prefix}recipient:{self.target}"
 
-    def _code_digest(self, code: str, account_id: int | None) -> str:
+    def _code_digest(self, code: str, binding: str) -> str:
         # The raw cookie secret is never persisted in Redis.
         payload = f"{self.target}:{code}"
-        if self.purpose == "login":
-            payload = f"login:{account_id}:{payload}"
+        if self.purpose in ("login", "reset"):
+            payload = f"{self.purpose}:{binding}:{payload}"
         return hmac.digest(self.token.encode(), payload.encode(), "sha256").hex()
 
     async def active(self) -> bool:
         return await self.redis.get(self.key) == self.target
 
+    async def require_code(self) -> None:
+        # A puzzle cookie alone is not proof that a code was sent. Keep account
+        # lookups behind a successful send, even for direct verification requests.
+        async with self.redis.pipeline() as pipe:
+            pipe.get(self.key)
+            pipe.hget(self.recipient + ":code", "owner")
+            target, owner = await pipe.execute()
+        if target != self.target or owner != self.owner:
+            await limit(self.redis, "verify", self.client, 30)
+            raise BusinessError(400, "11007", "验证码已失效，请重新获取。")
+
     async def _check_quota(self, *, reservation: str = "") -> None:
         settings = self.settings
         channel = self.contact.channel
         daily = settings.sms_daily_limit if channel == "sms" else settings.email_daily_limit
-        # Aggregate provider cost and contact limits across signup and login.
+        # Share provider cost and contact limits across all code purposes.
         shared = f"{PREFIX}recipient:{self.target}"
         buckets = [
             (shared + ":hour", settings.registration_contact_hourly_limit, 3600),
@@ -198,23 +227,23 @@ class VerificationFlow:
         data: SendCode,
         delivery: RegistrationDelivery,
         *,
-        login_account: Callable[[], Awaitable[AccountData | None]] | None = None,
+        resolve_account: ResolveAccount | None = None,
     ) -> SentCode:
         await limit(self.redis, "send", self.client, 30)
         await self.solve(data)
         delivery.require_channel(data.channel)
+        # A reset only discloses missing/unverified accounts after the puzzle.
+        # Reject those requests before reserving a delivery or starting a cooldown.
+        account = await resolve_account() if resolve_account else None
+        binding = account.binding if account else ""
         await self._check_quota(reservation=data.captcha_id)
-        # Defer account lookup until the browser has passed the puzzle and rate limits.
-        account = await login_account() if login_account is not None else None
-        account_id = account.id if account else None
-        # Unknown and unverified contacts get the same public countdown but no
-        # message or usable code. A real login code is bound to the original account.
+        # Login still gives unknown or unverified contacts the same public countdown.
         digest = "-"
-        if self.purpose == "registration" or account_id is not None:
+        if self.purpose == "registration" or account is not None:
             previous = await self.redis.hget(self.recipient + ":code", "digest")
             while True:
                 code = f"{secrets.randbelow(1_000_000):06d}"
-                digest = self._code_digest(code, account_id)
+                digest = self._code_digest(code, binding)
                 if digest != previous:
                     break
             # Do not replace a usable code until the provider accepts its successor.
@@ -233,16 +262,27 @@ class VerificationFlow:
             digest,
             CODE_ATTEMPTS,
             CODE_TTL,
+            binding,
         )
         if delay < 0:
             raise BusinessError(503, "11011", "发送请求已失效，请检查当前验证进度。")
         return SentCode(expires_in=CODE_TTL, resend_after=delay)
 
-    async def verify(self, data: VerifyCode, *, account_id: int | None = None) -> None:
+    async def verify(
+        self, data: VerifyCode, *, account: SessionAccount | None = None, reset_grant: str = ""
+    ) -> None:
         await limit(self.redis, "verify", self.client, 30)
         if not await self.active():
             raise BusinessError(400, "11007", "验证码已失效，请重新获取。")
         await limit(self.redis, "guess", self.target, 10)
+        binding = account.binding if account else ""
+        grant = ""
+        if self.purpose == "registration":
+            grant = datetime.now(UTC).isoformat()
+        elif self.purpose == "reset":
+            if not account or not reset_grant:
+                raise BusinessError(400, "11007", "验证码已失效，请重新获取。")
+            grant = reset_grant
         result = await self.redis.eval(
             _VERIFY,
             4,
@@ -251,28 +291,36 @@ class VerificationFlow:
             self.key + ":puzzle",
             self.key,
             self.owner,
-            self._code_digest(data.code.get_secret_value(), account_id),
-            datetime.now(UTC).isoformat() if self.purpose == "registration" else "",
+            self._code_digest(data.code.get_secret_value(), binding),
+            grant,
             GRANT_TTL,
             self.target,
+            binding,
         )
         if result == -1:
             raise BusinessError(400, "11006", "验证码不正确，请重新输入。")
         if result == 0:
             raise BusinessError(400, "11007", "验证码已失效，请重新获取。")
 
-    async def code_status(self) -> SentCode:
+    async def code_status(self, resolve_account: ResolveAccount) -> SentCode:
         key = self.recipient + ":code"
         async with self.redis.pipeline() as pipe:
             pipe.get(self.key)
             pipe.ttl(self.recipient + ":cooldown")
-            pipe.hget(key, "owner")
+            pipe.hmget(key, "owner", "binding")
             pipe.ttl(key)
-            target, delay, owner, ttl = await pipe.execute()
-        return SentCode(
-            expires_in=max(0, ttl) if target == self.target and owner == self.owner else 0,
-            resend_after=max(0, delay) if target == self.target else 0,
-        )
+            target, delay, (owner, binding), ttl = await pipe.execute()
+        if target != self.target:
+            return SentCode(expires_in=0, resend_after=0)
+        active = owner == self.owner and ttl > 0
+        if active:
+            account = await resolve_account()
+            if binding is None:
+                # Legacy login codes predate credential versions.
+                active = account is not None and account.credential_version is None
+            else:
+                active = binding == (account.binding if account else "")
+        return SentCode(expires_in=ttl if active else 0, resend_after=max(0, delay))
 
 
 class RegistrationFlow(VerificationFlow):

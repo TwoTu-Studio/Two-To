@@ -11,7 +11,7 @@ from app.modules.auth import registration, service
 from app.modules.auth.dependencies import SESSION_COOKIE
 from app.modules.auth.models import UserAccount
 from app.modules.auth.router import LOGIN_COOKIES
-from app.modules.auth.schemas import Contact, VerifyCode
+from app.modules.auth.schemas import Contact, SessionAccount, VerifyCode
 
 pytestmark = pytest.mark.skipif(
     os.getenv("TWO_TO_RUN_INTEGRATION") != "1",
@@ -195,7 +195,7 @@ def test_one_use_even_for_concurrent_requests(account_client, verified_contact):
 
     async def race():
         return await asyncio.gather(
-            *(flow.verify(VerifyCode(**new), account_id=account["id"]) for _ in range(2)),
+            *(flow.verify(VerifyCode(**new), account=SessionAccount(**account)) for _ in range(2)),
             return_exceptions=True,
         )
 
