@@ -29,6 +29,7 @@ class Settings(BaseSettings):
     sms_app_id: str = ""
     sms_sign_name: str = ""
     sms_template_id: str = ""
+    sms_login_template_id: str = ""
     # Zero pauses new sends without disabling already delivered codes.
     sms_daily_limit: int = Field(default=0, ge=0)
     email_daily_limit: int = Field(default=1000, ge=0)

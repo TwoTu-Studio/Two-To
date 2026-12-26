@@ -11,7 +11,7 @@ from app.core.config import BACKEND_DIR, Settings
 from app.db.session import get_session
 from app.infrastructure.registration_delivery import RegistrationDelivery
 from app.main import create_app
-from app.modules.auth import captcha, registration
+from app.modules.auth import captcha, registration, service
 
 
 @pytest.fixture
@@ -33,12 +33,14 @@ def storage_settings(monkeypatch) -> Settings:
 def account_client(storage_settings, monkeypatch):
     """Share a test-only outer transaction. Route commits release savepoints."""
     monkeypatch.setattr(registration, "PREFIX", f"two_to:test:{uuid4().hex}:")
+    monkeypatch.setattr(service, "AUTH_PREFIX", registration.PREFIX + "auth:")
     storage_settings.sms_daily_limit = 100
     storage_settings.email_daily_limit = 100
     storage_settings.agreement_version = "test-v1"
     app = create_app(storage_settings)
     # Capture puzzle solutions and provider messages only inside the test harness.
     app.state.registration_delivery = Mock(spec=RegistrationDelivery)
+    app.state.login_delivery = Mock(spec=RegistrationDelivery)
     render = captcha.make_puzzle
 
     def capture():

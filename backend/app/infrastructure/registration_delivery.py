@@ -1,8 +1,9 @@
-"""Outbound registration messages. No fallback that reveals codes or reports fake delivery."""
+"""Deliver registration and login messages without exposing codes to the client."""
 
 import smtplib
 import ssl
 from email.message import EmailMessage
+from typing import Literal
 
 from starlette.concurrency import run_in_threadpool
 from tencentcloud.common.credential import Credential
@@ -14,8 +15,15 @@ from app.core.config import Settings
 
 
 class RegistrationDelivery:
-    def __init__(self, settings: Settings):
+    def __init__(self, settings: Settings, *, purpose: Literal["register", "login"] = "register"):
         self.settings = settings
+        self.purpose = purpose
+
+    @property
+    def template_id(self) -> str:
+        if self.purpose == "login":
+            return self.settings.sms_login_template_id
+        return self.settings.sms_template_id
 
     def require_channel(self, channel: str) -> None:
         s = self.settings
@@ -31,7 +39,7 @@ class RegistrationDelivery:
                     s.sms_secret_key,
                     s.sms_app_id,
                     s.sms_sign_name,
-                    s.sms_template_id,
+                    self.template_id,
                 )
             )
         if not enabled:
@@ -51,10 +59,11 @@ class RegistrationDelivery:
         message = EmailMessage()
         message["From"] = s.smtp_from
         message["To"] = address
-        message["Subject"] = "Two-To 注册验证码"
+        action = "登录" if self.purpose == "login" else "注册"
+        message["Subject"] = f"Two-To {action}验证码"
         message.set_content(
-            f"你的 Two-To 注册验证码为 {code}，5 分钟内有效。请勿转告他人。\n"
-            "如果你没有申请注册，请忽略此邮件。"
+            f"你的 Two-To {action}验证码为 {code}，5 分钟内有效。请勿转告他人。\n"
+            f"如果你没有申请{action}，请忽略此邮件。"
         )
         with smtplib.SMTP_SSL(
             s.smtp_host, s.smtp_port, timeout=8, context=ssl.create_default_context()
@@ -71,7 +80,7 @@ class RegistrationDelivery:
         request = models.SendSmsRequest()
         request.SmsSdkAppId = s.sms_app_id
         request.SignName = s.sms_sign_name
-        request.TemplateId = s.sms_template_id
+        request.TemplateId = self.template_id
         request.TemplateParamSet = [code]
         request.PhoneNumberSet = [address]
         result = client.SendSms(request)

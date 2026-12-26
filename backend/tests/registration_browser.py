@@ -15,7 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import BACKEND_DIR, Settings
 from app.db.session import create_engine, get_session
 from app.main import create_app
-from app.modules.auth import captcha, registration
+from app.modules.auth import captcha, registration, service
 
 
 def report(**event):
@@ -47,8 +47,10 @@ async def serve():
 
     settings.sms_daily_limit = settings.email_daily_limit = 10
     registration.PREFIX = f"two_to:test:{uuid4().hex}:"
+    service.AUTH_PREFIX = registration.PREFIX + "auth:"
     app = create_app(settings)
     app.state.registration_delivery = TestMailbox()
+    app.state.login_delivery = TestMailbox()
     render = captcha.make_puzzle
 
     def capture():

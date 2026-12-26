@@ -91,11 +91,23 @@ class CaptchaData(ApiModel):
     expires_in: int
 
 
-class SendCode(Contact):
+class PuzzleAnswer(ApiModel):
     captcha_id: str = Field(pattern="^[a-f0-9]{32}$")
     offset_x: int = Field(
         strict=True, ge=0, le=320, description="拼图片左上角在原图中的水平像素位置"
     )
+
+
+class SendCode(Contact, PuzzleAnswer):
+    pass
+
+
+class LoginCaptcha(Contact):
+    purpose: Literal["code", "password"] = "code"
+
+
+class PasswordLogin(Credentials):
+    captcha: PuzzleAnswer | None = None
 
 
 class SentCode(ApiModel):

@@ -106,6 +106,11 @@ async def test_smtp_ssl_message():
         smtp.login.assert_called_once_with("sender", "test")
         message = smtp.send_message.call_args.args[0]
         assert message["To"] == "recipient@example.org" and "012345" in message.get_content()
+        login = RegistrationDelivery(delivery.settings, purpose="login")
+        await login.send("email", "recipient@example.org", "054321")
+        message = smtp.send_message.call_args.args[0]
+        assert "登录" in message["Subject"] and "注册" not in message.get_content()
+        assert "054321" in message.get_content()
         smtp.send_message.side_effect = OSError("private 012345")
         with pytest.raises(BusinessError) as exc:
             await delivery.send("email", "recipient@example.org", "012345")
@@ -136,6 +141,12 @@ async def test_tencent_sms_acceptance_and_failure():
             and request.TemplateId == "456"
             and request.SignName == "测试"
         )
+        login = RegistrationDelivery(delivery.settings, purpose="login")
+        with pytest.raises(BusinessError, match="渠道"):
+            login.require_channel("sms")
+        delivery.settings.sms_login_template_id = "789"
+        await login.send("sms", "+8613800138000", "001122")
+        assert send.call_args.args[0].TemplateId == "789"
         send.return_value = SimpleNamespace(SendStatusSet=[SimpleNamespace(Code="Rejected")])
         with pytest.raises(BusinessError) as exc:
             await delivery.send("sms", "+8613800138000", "012345")
