@@ -1,0 +1,174 @@
+import { useState, type Ref } from 'react'
+import {
+  ArrowRight,
+  Eye,
+  EyeOff,
+  KeyRound,
+  LoaderCircle,
+  LockKeyhole,
+  Mail,
+  Smartphone,
+} from 'lucide-react'
+import { phoneInput, type Contact } from './contact'
+import type { AuthMode } from './account'
+
+type ContactProps = {
+  contact: Contact
+  mode: AuthMode
+  change: (contact: Contact) => void
+}
+
+export function ContactFields({ contact, mode, change }: ContactProps) {
+  const phone = contact.channel === 'phone'
+  const action = mode === 'register' ? '注册' : '登录'
+  return (
+    <>
+      <div className="auth-channels" role="group" aria-label={action + '方式'}>
+        {(['email', 'phone'] as const).map((channel) => {
+          const isEmail = channel === 'email'
+          const Icon = isEmail ? Mail : Smartphone
+          const current = contact.channel === channel
+          return (
+            <button
+              key={channel}
+              type="button"
+              aria-pressed={current}
+              onClick={() => {
+                if (!current) change({ channel, value: '' })
+              }}
+            >
+              <Icon size={17} aria-hidden />
+              {isEmail ? '邮箱' : '手机号'}
+              {action}
+            </button>
+          )
+        })}
+      </div>
+      <div>
+        <label htmlFor="contact">{phone ? '手机号码' : '邮箱地址'}</label>
+        <div className="field with-icon">
+          {phone ? <span className="auth-prefix">+86</span> : <Mail size={18} aria-hidden />}
+          <input
+            id="contact"
+            key={contact.channel}
+            name={contact.channel}
+            type={phone ? 'tel' : 'email'}
+            autoComplete={phone ? 'tel' : 'username'}
+            maxLength={phone ? 32 : 254}
+            placeholder={phone ? '请输入中国大陆手机号' : '请输入邮箱地址'}
+            required
+            value={contact.value}
+            onChange={(e) =>
+              change({ ...contact, value: phone ? phoneInput(e.target.value) : e.target.value })
+            }
+          />
+        </div>
+      </div>
+    </>
+  )
+}
+
+export function CodeField({
+  ref,
+  phone,
+  code,
+  change,
+  countdown,
+  resend,
+}: {
+  ref: Ref<HTMLInputElement>
+  phone: boolean
+  code: string
+  change: (value: string) => void
+  countdown: number
+  resend: () => void
+}) {
+  return (
+    <div>
+      <label htmlFor="code">{phone ? '短信验证码' : '邮箱验证码'}</label>
+      <div className="field with-icon otp-field">
+        <KeyRound size={18} aria-hidden />
+        <input
+          ref={ref}
+          type="text"
+          id="code"
+          inputMode="numeric"
+          autoComplete="one-time-code"
+          required
+          value={code}
+          placeholder="6 位数字"
+          onChange={(e) => change(e.target.value.replace(/\D/g, '').slice(0, 6))}
+        />
+        <button type="button" className="resend link" disabled={!!countdown} onClick={resend}>
+          {countdown ? countdown + ' 秒后重发' : '重新发送'}
+        </button>
+      </div>
+      <details className="code-help">
+        <summary>没收到验证码？</summary>
+        <p>
+          {phone ? '请核对手机号，并检查短信拦截记录。' : '请核对邮箱地址，并检查垃圾邮件。'}
+          倒计时结束后可重新发送，请使用最近一次申请的验证码。
+        </p>
+      </details>
+    </div>
+  )
+}
+
+export function PasswordField({
+  confirm = false,
+  register = false,
+}: {
+  confirm?: boolean
+  register?: boolean
+}) {
+  const [visible, setVisible] = useState(false)
+  const label = confirm ? '确认密码' : '密码'
+  const id = confirm ? 'confirm' : 'password'
+  return (
+    <div>
+      <label htmlFor={id}>{label}</label>
+      <div className="field with-icon">
+        <LockKeyhole aria-hidden size={18} />
+        <input
+          id={id}
+          name={id}
+          type={visible ? 'text' : 'password'}
+          required
+          minLength={register ? 15 : 8}
+          autoComplete={register ? 'new-password' : 'current-password'}
+          placeholder={
+            confirm ? '请再次输入密码' : register ? '设置 15 至 128 个字符的密码' : '请输入密码'
+          }
+        />
+        <button
+          type="button"
+          aria-label={(visible ? '隐藏' : '显示') + label}
+          onClick={() => setVisible(!visible)}
+        >
+          {visible ? <EyeOff aria-hidden size={19} /> : <Eye aria-hidden size={19} />}
+        </button>
+      </div>
+    </div>
+  )
+}
+
+export function Submit({
+  busy,
+  label,
+  disabled,
+}: {
+  busy: boolean
+  label: string
+  disabled?: boolean
+}) {
+  return (
+    <button className="primary" type="submit" disabled={busy || disabled} aria-busy={busy}>
+      {label}
+      {busy ? (
+        <LoaderCircle aria-hidden className="motion-safe:animate-spin" size={18} />
+      ) : (
+        <ArrowRight aria-hidden size={18} />
+      )}
+    </button>
+  )
+}

@@ -1,0 +1,358 @@
+.auth-form fieldset {
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  margin-top: 26px;
+}
+.signup-heading,
+.contact-summary,
+.auth-dialog header,
+.puzzle-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.signup-heading h1:focus {
+  outline: none;
+}
+.signup-step {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--color-accent);
+  font:
+    600 17px/1 Baskerville,
+    Georgia,
+    serif;
+  font-variant-numeric: tabular-nums;
+}
+.signup-step i {
+  width: 38px;
+  height: 2px;
+  background: linear-gradient(to right, var(--color-accent) 50%, var(--color-line) 50%);
+}
+.signup-step:has(svg) i {
+  background: currentColor;
+}
+.auth-channels {
+  display: flex;
+  border-bottom: 1px solid var(--color-line);
+}
+.auth-channels button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex: 1;
+  min-height: 47px;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  color: var(--color-muted);
+  font-size: 15px;
+}
+.auth-channels button:hover,
+.auth-channels button[aria-pressed='true'] {
+  color: var(--color-accent);
+}
+.auth-channels button[aria-pressed='true'] {
+  font-weight: 600;
+  border-bottom-color: currentColor;
+}
+.auth-prefix {
+  color: var(--color-ink);
+  padding-right: 13px;
+  border-right: 1px solid var(--color-line);
+}
+.auth-form .primary:disabled:not([aria-busy='true']),
+.with-icon .resend:disabled {
+  cursor: default;
+}
+.contact-summary {
+  color: var(--color-muted);
+  font-size: 14px;
+  border-block: 1px solid var(--color-line);
+  min-height: 50px;
+}
+.contact-summary span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+  min-width: 0;
+  padding-block: 10px;
+}
+.contact-summary svg {
+  color: var(--color-success);
+}
+.contact-summary bdi {
+  color: var(--color-ink);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.contact-summary button {
+  flex-shrink: 0;
+  min-height: 44px;
+  font-size: 14px;
+}
+.with-icon .resend {
+  margin-right: -4px;
+  font-size: 14px;
+  min-width: max-content;
+  padding-inline: 5px;
+}
+.with-icon .resend:disabled {
+  opacity: 1;
+  text-decoration: none;
+  color: var(--color-muted);
+  font-variant-numeric: tabular-nums;
+}
+.otp-field input:not(:placeholder-shown) {
+  letter-spacing: 0.18em;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.code-help {
+  margin-top: 12px;
+  color: var(--color-muted);
+  font-size: 13px;
+  line-height: 1.65;
+}
+.code-help summary {
+  width: fit-content;
+  cursor: pointer;
+}
+.code-help p {
+  margin-top: 4px;
+}
+.resume-registration {
+  margin-block: 32px;
+}
+.resume-registration p {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.resume-registration > .link {
+  margin-top: 12px;
+}
+.agreements {
+  display: flex;
+  align-items: flex-start;
+  font-size: 13px;
+  line-height: 22px;
+  gap: 8px;
+  color: var(--color-muted);
+}
+.agreements input {
+  flex: none;
+  accent-color: var(--color-accent);
+  margin-top: 3px;
+  width: 16px;
+  height: 16px;
+  cursor: pointer;
+}
+.agreements label,
+.agreements button {
+  display: inline;
+  font: inherit;
+  cursor: pointer;
+}
+.agreements button {
+  white-space: nowrap;
+}
+.expiry-warning {
+  font-size: 13px;
+  color: var(--color-accent);
+}
+.auth-dialog {
+  width: min(384px, calc(100% - 32px));
+  max-height: calc(100dvh - 40px);
+  margin: auto;
+  padding: 24px 26px;
+  border-radius: 20px;
+  color: var(--color-ink);
+  background: #fffefa;
+  box-shadow: 0 20px 64px #261b102e;
+  overscroll-behavior: contain;
+}
+.auth-dialog::backdrop {
+  background: #2119106e;
+  backdrop-filter: blur(3px);
+}
+.auth-dialog h2 {
+  font-weight: 600;
+  font-size: 21px;
+}
+.auth-dialog .dialog-close {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  margin: -5px -6px -5px 0;
+  place-items: center;
+  color: var(--color-muted);
+  border-radius: 50%;
+}
+.dialog-close:hover {
+  background: #efece6;
+}
+.dialog-intro,
+.agreement-copy {
+  font-size: 14px;
+  color: var(--color-muted);
+  line-height: 1.75;
+  margin-top: 6px;
+}
+.auth-dialog:has(.agreement-copy) {
+  width: min(500px, calc(100% - 32px));
+}
+.agreement-copy h3 {
+  font-size: 15px;
+  font-weight: 600;
+  margin: 15px 0 4px;
+  color: var(--color-ink);
+}
+.auth-dialog .primary {
+  width: 100%;
+  margin-top: 18px;
+}
+.puzzle-art {
+  position: relative;
+  overflow: hidden;
+  margin-top: 19px;
+  border-radius: 12px;
+  background: var(--color-line);
+  user-select: none;
+}
+.puzzle-art img {
+  position: absolute;
+  width: 100%;
+}
+.puzzle-art img + img {
+  filter: drop-shadow(1px 0 0 white) drop-shadow(-1px 0 0 white) drop-shadow(0 1px 0 white)
+    drop-shadow(0 -1px 0 white) drop-shadow(1px 2px 2px #25180880);
+}
+.puzzle-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  color: white;
+  background: #211910a6;
+  font-size: 14px;
+}
+.puzzle-track {
+  --handle: 46px;
+  position: relative;
+  display: grid;
+  align-items: center;
+  margin-top: 14px;
+  background: #f1eae1;
+  border-radius: 10px;
+  height: var(--handle);
+}
+.puzzle-track:has(:focus-visible) {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 3px;
+}
+.puzzle-track input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  appearance: none;
+  cursor: grab;
+  opacity: 0;
+  touch-action: none;
+}
+.puzzle-track input:active {
+  cursor: grabbing;
+}
+.puzzle-track input::-webkit-slider-thumb {
+  appearance: none;
+  width: var(--handle);
+  height: var(--handle);
+}
+.puzzle-track input::-moz-range-thumb {
+  border: none;
+  width: var(--handle);
+  height: var(--handle);
+}
+.puzzle-rail {
+  position: relative;
+  width: calc(100% - var(--handle));
+  height: 100%;
+}
+.puzzle-handle {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: var(--handle);
+  height: var(--handle);
+  background: var(--color-accent);
+  color: white;
+  border-radius: 10px;
+  box-shadow: 0 2px 5px #50361527;
+}
+.puzzle-fill {
+  position: absolute;
+  height: 100%;
+  border-radius: 10px 0 0 10px;
+  background: #ead2c1;
+}
+.puzzle-instruction {
+  position: absolute;
+  inset-inline: var(--handle) 0;
+  text-align: center;
+  font-size: 14px;
+  color: #78533f;
+}
+.puzzle-foot {
+  margin-top: 10px;
+  font-size: 12px;
+  color: var(--color-muted);
+}
+.puzzle-foot .link {
+  min-height: 36px;
+  font-size: 13px;
+  gap: 5px;
+  white-space: nowrap;
+}
+.auth-dialog .feedback {
+  margin-top: 9px;
+}
+@media (max-width: 760px) {
+  .auth-form fieldset {
+    margin-top: 18px;
+  }
+  .auth-dialog {
+    padding: 20px;
+  }
+  .auth-channels button {
+    min-height: 44px;
+  }
+  .signup-step i {
+    width: 31px;
+  }
+  .contact-summary span {
+    gap: 4px;
+  }
+}
+@media (max-width: 370px) {
+  .auth-dialog {
+    padding: 16px;
+  }
+  .field.otp-field {
+    gap: 7px;
+    padding-inline: 10px;
+  }
+  .otp-field input:not(:placeholder-shown) {
+    letter-spacing: 0.07em;
+  }
+  .agreements {
+    gap: 5px;
+    font-size: 12px;
+  }
+}

@@ -345,8 +345,19 @@ body:has(dialog[open]) {
   .space-header .brand svg {
     width: 32px;
   }
+  .space-header > div:has(.viewer) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) repeat(3, auto);
+    row-gap: 0;
+    padding-block: 8px;
+  }
+  .space-header > div:has(.viewer) > :is(.space-match, .space-sample, .back-link) {
+    grid-row: 1 / 3;
+  }
   .viewer {
-    display: none;
+    grid-area: 2 / 1;
+    max-width: 100%;
+    font-size: 11px;
   }
   .profile {
     gap: 12px;

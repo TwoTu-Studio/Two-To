@@ -5,6 +5,7 @@ import { useAccount, type AuthMode } from '@/features/auth/account'
 import { AuthForm } from '@/features/auth/AuthForm'
 import { authDestination } from '@/features/matching/paths'
 import '@/styles/auth.css'
+import '@/styles/registration.css'
 
 export function AuthPage({ mode }: { mode: AuthMode }) {
   const viewer = useAccount()
@@ -20,7 +21,7 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
           体验奶糖的空间 <ArrowUpRight aria-hidden size={16} />
         </Link>
         <div className="auth-content">
-          <AuthForm key={mode} mode={mode} suffix={suffix} />
+          <AuthForm mode={mode} suffix={suffix} />
           <Link to="/match" className="auth-match">
             还没养宠？<span className="link">先做养宠测评</span>
           </Link>

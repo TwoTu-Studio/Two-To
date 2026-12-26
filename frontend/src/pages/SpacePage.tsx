@@ -51,7 +51,11 @@ export function SpacePage({ demo = false, create = false }: { demo?: boolean; cr
     if (!account.data)
       return (
         <Navigate
-          to={create ? profilePath(false, findBreed(search.get('breed'))) : '/login'}
+          to={
+            create && !logout.isPending && !logout.isSuccess
+              ? profilePath(false, findBreed(search.get('breed')))
+              : '/login'
+          }
           replace
         />
       )
@@ -78,7 +82,7 @@ export function SpacePage({ demo = false, create = false }: { demo?: boolean; cr
               <Link className="space-sample" to="/demo">
                 查看示例
               </Link>
-              <span className="viewer">{account.data?.email}</span>
+              <span className="viewer">{account.data?.email ?? account.data?.phone}</span>
               <button
                 type="button"
                 className="back-link"

@@ -44,6 +44,74 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/api/v1/auth/registration-captcha': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** 获取注册滑块拼图，刷新后旧图失效 */
+    post: operations['registrationCaptcha']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/auth/send-registration-code': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** 校验拼图并发送注册邮件或短信 */
+    post: operations['sendRegistrationCode']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/auth/verify-registration-code': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** 验证联系方式，已有账号转登录 */
+    post: operations['verifyRegistrationCode']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/auth/registration-status': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** 恢复本次注册步骤与倒计时 */
+    post: operations['registrationStatus']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/api/v1/auth/register': {
     parameters: {
       query?: never
@@ -53,7 +121,7 @@ export interface paths {
     }
     get?: never
     put?: never
-    /** 注册并登录 */
+    /** 使用已验证的联系方式和协议版本注册并登录 */
     post: operations['register']
     delete?: never
     options?: never
@@ -189,7 +257,12 @@ export interface components {
       /** Id */
       id: number
       /** Email */
-      email: string
+      email?: string | null
+      /**
+       * Phone
+       * @description 仅返回脱敏手机号
+       */
+      phone?: string | null
     }
     /** ApiResponse[AccountData] */
     ApiResponse_AccountData_: {
@@ -198,6 +271,16 @@ export interface components {
       /** Message */
       message: string
       data: components['schemas']['AccountData']
+      /** Logid */
+      logId: string
+    }
+    /** ApiResponse[CaptchaData] */
+    ApiResponse_CaptchaData_: {
+      /** Code */
+      code: string
+      /** Message */
+      message: string
+      data: components['schemas']['CaptchaData']
       /** Logid */
       logId: string
     }
@@ -262,6 +345,26 @@ export interface components {
       /** Logid */
       logId: string
     }
+    /** ApiResponse[RegistrationStatus] */
+    ApiResponse_RegistrationStatus_: {
+      /** Code */
+      code: string
+      /** Message */
+      message: string
+      data: components['schemas']['RegistrationStatus']
+      /** Logid */
+      logId: string
+    }
+    /** ApiResponse[SentCode] */
+    ApiResponse_SentCode_: {
+      /** Code */
+      code: string
+      /** Message */
+      message: string
+      data: components['schemas']['SentCode']
+      /** Logid */
+      logId: string
+    }
     /** ApiResponse[Union[AccountData, NoneType]] */
     ApiResponse_Union_AccountData__NoneType__: {
       /** Code */
@@ -282,13 +385,53 @@ export interface components {
       /** Logid */
       logId: string
     }
+    /** CaptchaData */
+    CaptchaData: {
+      /** Captchaid */
+      captchaId: string
+      /**
+       * Background
+       * @description PNG data URL
+       */
+      background: string
+      /**
+       * Piece
+       * @description 透明拼图片 PNG data URL
+       */
+      piece: string
+      /** Width */
+      width: number
+      /** Height */
+      height: number
+      /** Piecesize */
+      pieceSize: number
+      /** Piecey */
+      pieceY: number
+      /** Expiresin */
+      expiresIn: number
+    }
+    /**
+     * Contact
+     * @description Exactly one contact. All operations use the same canonical representation.
+     */
+    Contact: {
+      /** Email */
+      email?: string | null
+      /**
+       * Phone
+       * @description 中国大陆手机号，可带 +86
+       */
+      phone?: string | null
+    }
     /** Credentials */
     Credentials: {
+      /** Email */
+      email?: string | null
       /**
-       * Email
-       * Format: email
+       * Phone
+       * @description 中国大陆手机号，可带 +86
        */
-      email: string
+      phone?: string | null
       /**
        * Password
        * Format: password
@@ -407,6 +550,85 @@ export interface components {
       /** Id */
       id: number
     }
+    /** Registration */
+    Registration: {
+      /** Email */
+      email?: string | null
+      /**
+       * Phone
+       * @description 中国大陆手机号，可带 +86
+       */
+      phone?: string | null
+      /**
+       * Password
+       * Format: password
+       */
+      password: string
+      /**
+       * Agreementversion
+       * @description 用户明确同意后回传的协议版本，缺失或过期不创建账号
+       */
+      agreementVersion?: string | null
+    }
+    /** RegistrationStatus */
+    RegistrationStatus: {
+      /**
+       * Stage
+       * @enum {string}
+       */
+      stage: 'start' | 'sent' | 'verified' | 'login' | 'registered'
+      /**
+       * Expiresin
+       * @default 0
+       */
+      expiresIn: number
+      /**
+       * Resendafter
+       * @default 0
+       */
+      resendAfter: number
+      /** Agreementversion */
+      agreementVersion?: string | null
+    }
+    /** SendCode */
+    SendCode: {
+      /** Email */
+      email?: string | null
+      /**
+       * Phone
+       * @description 中国大陆手机号，可带 +86
+       */
+      phone?: string | null
+      /** Captchaid */
+      captchaId: string
+      /**
+       * Offsetx
+       * @description 拼图片左上角在原图中的水平像素位置
+       */
+      offsetX: number
+    }
+    /** SentCode */
+    SentCode: {
+      /** Expiresin */
+      expiresIn: number
+      /** Resendafter */
+      resendAfter: number
+    }
+    /** VerifyCode */
+    VerifyCode: {
+      /** Email */
+      email?: string | null
+      /**
+       * Phone
+       * @description 中国大陆手机号，可带 +86
+       */
+      phone?: string | null
+      /**
+       * Code
+       * Format: password
+       */
+      code: string
+    }
   }
   responses: never
   parameters: never
@@ -483,6 +705,264 @@ export interface operations {
       }
     }
   }
+  registrationCaptcha: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['Contact']
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiResponse_CaptchaData_']
+        }
+      }
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiResponse_NoneType_']
+        }
+      }
+      /** @description Unprocessable Content */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiResponse_NoneType_']
+        }
+      }
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiResponse_NoneType_']
+        }
+      }
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiResponse_NoneType_']
+        }
+      }
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiResponse_NoneType_']
+        }
+      }
+    }
+  }
+  sendRegistrationCode: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['SendCode']
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiResponse_SentCode_']
+        }
+      }
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiResponse_NoneType_']
+        }
+      }
+      /** @description Unprocessable Content */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiResponse_NoneType_']
+        }
+      }
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiResponse_NoneType_']
+        }
+      }
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiResponse_NoneType_']
+        }
+      }
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiResponse_NoneType_']
+        }
+      }
+    }
+  }
+  verifyRegistrationCode: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['VerifyCode']
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiResponse_RegistrationStatus_']
+        }
+      }
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiResponse_NoneType_']
+        }
+      }
+      /** @description Unprocessable Content */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiResponse_NoneType_']
+        }
+      }
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiResponse_NoneType_']
+        }
+      }
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiResponse_NoneType_']
+        }
+      }
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiResponse_NoneType_']
+        }
+      }
+    }
+  }
+  registrationStatus: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['Contact']
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiResponse_RegistrationStatus_']
+        }
+      }
+      /** @description Unprocessable Content */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiResponse_NoneType_']
+        }
+      }
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiResponse_NoneType_']
+        }
+      }
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiResponse_NoneType_']
+        }
+      }
+    }
+  }
   register: {
     parameters: {
       query?: never
@@ -492,7 +972,7 @@ export interface operations {
     }
     requestBody: {
       content: {
-        'application/json': components['schemas']['Credentials']
+        'application/json': components['schemas']['Registration']
       }
     }
     responses: {
@@ -503,6 +983,15 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['ApiResponse_AccountData_']
+        }
+      }
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiResponse_NoneType_']
         }
       }
       /** @description Conflict */
@@ -534,6 +1023,15 @@ export interface operations {
       }
       /** @description Internal Server Error */
       500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiResponse_NoneType_']
+        }
+      }
+      /** @description Service Unavailable */
+      503: {
         headers: {
           [name: string]: unknown
         }
