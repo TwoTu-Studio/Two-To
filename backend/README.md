@@ -1,6 +1,6 @@
 # Two-To 后端
 
-后端使用 Python 3.13 和 FastAPI，采用模块化单体架构。PostgreSQL 保存账号、宠物档案和文字日记。Redis 保存有过期时间的登录会话、注册验证状态和限流计数。
+后端使用 Python 3.13 和 FastAPI，采用模块化单体架构。PostgreSQL 保存账号、宠物档案和文字日记。Redis 保存有过期时间的登录会话、注册与登录验证状态和限流计数。
 
 [项目进度](../README.md#工程初始化) · [后端协作规则](AGENTS.md)
 
@@ -25,21 +25,21 @@ uv run --locked ruff format --check
 uv run --locked pytest -q
 ```
 
-## 注册投递配置
+## 注册与登录投递配置
 
-在 `.env` 按需填写[配置模板](.env.example)并重启后端。两种方式独立启用，未配置的渠道直接返回 `11010`。已有账号可照常登录。认证流程、请求示例和恢复规则见[注册接口与联调](../docs/development/注册接口与联调.md)。
+在 `.env` 按需填写[配置模板](.env.example)并重启后端。两种方式独立启用，未配置的渠道直接返回 `11010`。密码登录独立于投递渠道。认证流程、请求示例和恢复规则见[注册与登录接口联调](../docs/development/注册接口与联调.md)。
 
 | 渠道 | 必要设置 |
 | --- | --- |
-| 邮件 | `TWO_TO_SMTP_HOST`、`TWO_TO_SMTP_PORT`（默认 465，隐式 TLS）、`TWO_TO_SMTP_USER`、`TWO_TO_SMTP_PASSWORD` 和 `TWO_TO_SMTP_FROM`。密码使用服务商提供的 SMTP 凭据 |
-| 中国大陆短信 | `TWO_TO_SMS_SECRET_ID`、`TWO_TO_SMS_SECRET_KEY`、`TWO_TO_SMS_APP_ID`、`TWO_TO_SMS_SIGN_NAME`、`TWO_TO_SMS_TEMPLATE_ID`。使用[腾讯云短信接口](https://cloud.tencent.com/document/product/382/55981)，签名和模板需已审核。模板只含一个六位验证码变量，有效期文案为 5 分钟 |
+| 邮件 | `TWO_TO_SMTP_HOST`、`TWO_TO_SMTP_PORT`（默认 465，隐式 TLS）、`TWO_TO_SMTP_USER`、`TWO_TO_SMTP_PASSWORD` 和 `TWO_TO_SMTP_FROM`。密码使用服务商提供的 SMTP 凭据，注册和登录共用此配置，邮件主题和正文区分用途 |
+| 中国大陆短信 | `TWO_TO_SMS_SECRET_ID`、`TWO_TO_SMS_SECRET_KEY`、`TWO_TO_SMS_APP_ID`、`TWO_TO_SMS_SIGN_NAME`。注册模板为 `TWO_TO_SMS_TEMPLATE_ID`，登录模板为 `TWO_TO_SMS_LOGIN_TEMPLATE_ID`，按用途独立启用。使用[腾讯云短信接口](https://cloud.tencent.com/document/product/382/55981)，签名和模板需已审核。模板只含一个六位验证码变量，有效期文案为 5 分钟 |
 
-`TWO_TO_SMS_DAILY_LIMIT` 默认为 0，启用前设置可接受的正整数条数。邮件对应 `TWO_TO_EMAIL_DAILY_LIMIT`，默认 1000。渠道额度按 24 小时窗口计数，向服务商发起的尝试计入额度。另在服务商设置支出告警。协议和隐私政策共用发布版本 `TWO_TO_AGREEMENT_VERSION`，默认 `v1`，更新文案时同步更新版本。
+`TWO_TO_SMS_DAILY_LIMIT` 默认为 0，启用前设置可接受的正整数条数。邮件对应 `TWO_TO_EMAIL_DAILY_LIMIT`，默认 1000。注册和登录共享渠道、接收方和 IP 的额度。渠道按 24 小时窗口计数，拼图通过且额度预占成功时计入，包含未注册账号的登录发码申请。另在服务商设置支出告警。协议和隐私政策共用发布版本 `TWO_TO_AGREEMENT_VERSION`，默认 `v1`，更新文案时同步更新版本。
 
-本机集成测试通过测试夹具接收验证码，模拟邮件与短信投递，在 Redis 测试库和数据库事务中执行完整请求。生产接口不会返回验证码、拼图答案或开发万能码。准备测试库后可单独运行注册测试。
+本机集成测试通过测试夹具接收验证码，模拟邮件与短信投递，在 Redis 测试库和数据库事务中执行完整请求。生产接口不会返回验证码、拼图答案或开发万能码。准备测试库后可单独运行注册和登录测试。
 
 ```sh
-TWO_TO_RUN_INTEGRATION=1 uv run --locked pytest -q -W error tests/test_registration.py tests/test_registration_integration.py
+TWO_TO_RUN_INTEGRATION=1 uv run --locked pytest -q -W error tests/test_registration.py tests/test_registration_integration.py tests/test_login_integration.py
 ```
 
 ## 本机数据服务
@@ -119,7 +119,7 @@ backend/
 
 ## 模块内分工
 
-`app/modules/auth/` 管理邮箱和中国大陆手机号账号、注册验证与会话，`pet/` 管理归属当前账号的档案，`growth/` 负责日记和往年同日查询。
+`app/modules/auth/` 管理邮箱和中国大陆手机号账号、注册与登录验证、会话，`pet/` 管理归属当前账号的档案，`growth/` 负责日记和往年同日查询。
 
 | 文件 | 职责 |
 | --- | --- |
