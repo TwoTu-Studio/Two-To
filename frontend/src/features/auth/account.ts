@@ -6,6 +6,7 @@ import type { components } from '@/api/schema'
 import { remember } from './contact'
 
 export type AuthMode = 'login' | 'register'
+export type AuthPageMode = AuthMode | 'reset'
 type Login = components['schemas']['PasswordLogin'] | components['schemas']['VerifyCode']
 type Signup = components['schemas']['Registration'] & { agreementVersion: string }
 export const accountKey = ['account'] as const
@@ -46,6 +47,14 @@ function sessionChanged(client: QueryClient) {
   remember(null)
   client.removeQueries({ queryKey: ['space'] })
   sessions?.postMessage('changed')
+}
+
+export function usePasswordResetComplete() {
+  const client = useQueryClient()
+  return () => {
+    sessionChanged(client)
+    void client.invalidateQueries({ queryKey: accountKey })
+  }
 }
 
 // A dropped response can still set a cookie. Other tabs must also recheck their session.

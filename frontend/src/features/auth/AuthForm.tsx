@@ -1,11 +1,12 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
-import type { AuthMode } from './account'
+import type { AuthPageMode } from './account'
 import { emptyContact, pendingContact, remember } from './contact'
 import { LoginForm } from './LoginForm'
 import { RegistrationForm } from './RegistrationForm'
+import { ResetPasswordForm } from './ResetPasswordForm'
 
-export function AuthForm({ mode, suffix }: { mode: AuthMode; suffix: string }) {
+export function AuthForm({ mode, suffix }: { mode: AuthPageMode; suffix: string }) {
   const register = mode === 'register'
   const navigate = useNavigate()
   const [contact, setContact] = useState(() => pendingContact(mode) ?? emptyContact)
@@ -14,6 +15,16 @@ export function AuthForm({ mode, suffix }: { mode: AuthMode; suffix: string }) {
     remember(null)
     setNotice(message)
     void navigate('/login' + suffix, { replace: true })
+  }
+  if (mode === 'reset') {
+    return (
+      <ResetPasswordForm
+        contact={contact}
+        change={setContact}
+        suffix={suffix}
+        goToLogin={goToLogin}
+      />
+    )
   }
   return (
     <>
@@ -26,6 +37,7 @@ export function AuthForm({ mode, suffix }: { mode: AuthMode; suffix: string }) {
         />
       ) : (
         <LoginForm
+          suffix={suffix}
           contact={contact}
           change={(value) => {
             setContact(value)

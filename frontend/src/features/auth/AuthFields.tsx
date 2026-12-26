@@ -10,17 +10,17 @@ import {
   Smartphone,
 } from 'lucide-react'
 import { phoneInput, type Contact } from './contact'
-import type { AuthMode } from './account'
+import type { AuthPageMode } from './account'
 
 type ContactProps = {
   contact: Contact
-  mode: AuthMode
+  mode: AuthPageMode
   change: (contact: Contact) => void
 }
 
 export function ContactFields({ contact, mode, change }: ContactProps) {
   const phone = contact.channel === 'phone'
-  const action = mode === 'register' ? '注册' : '登录'
+  const action = { register: '注册', login: '登录', reset: '找回' }[mode]
   return (
     <>
       <div className="auth-channels" role="group" aria-label={action + '方式'}>
@@ -126,14 +126,17 @@ export function CodeField({
 export function PasswordField({
   confirm = false,
   register = false,
+  reset = false,
   action,
 }: {
   action?: ReactNode
   confirm?: boolean
   register?: boolean
+  reset?: boolean
 }) {
   const [visible, setVisible] = useState(false)
-  const label = confirm ? '确认密码' : '密码'
+  const label = (confirm ? '确认' : '') + (reset ? '新密码' : '密码')
+  const newPassword = register || reset
   const id = confirm ? 'confirm' : 'password'
   return (
     <div>
@@ -148,10 +151,16 @@ export function PasswordField({
           name={id}
           type={visible ? 'text' : 'password'}
           required
-          minLength={register ? 15 : 8}
-          autoComplete={register ? 'new-password' : 'current-password'}
+          minLength={newPassword ? 15 : 8}
+          autoComplete={newPassword ? 'new-password' : 'current-password'}
           placeholder={
-            confirm ? '请再次输入密码' : register ? '设置 15 至 128 个字符的密码' : '请输入密码'
+            confirm
+              ? reset
+                ? '请再次输入新密码'
+                : '请再次输入密码'
+              : newPassword
+                ? '设置 15 至 128 个字符的密码'
+                : '请输入密码'
           }
         />
         <button

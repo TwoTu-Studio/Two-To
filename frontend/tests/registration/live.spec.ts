@@ -86,7 +86,7 @@ for (const { mobile, phone } of [
       isMobile: mobile,
       hasTouch: mobile,
     })
-    test('register against FastAPI, restore, sign out and log back in', async ({
+    test('register, sign in, recover a forgotten password and sign in again against FastAPI', async ({
       page,
     }, testInfo) => {
       inbox.delete(channel)
@@ -237,6 +237,88 @@ for (const { mobile, phone } of [
       await login.click()
       await checkLoggedIn()
       expect(await page.evaluate(() => sessionStorage.getItem('two-to.login'))).toBeNull()
+
+      // Use the same browser for the entire reset. The private test pipe receives
+      // the code and then the security notice in place of real email or SMS.
+      inbox.delete(channel)
+      if (phone) await page.getByRole('button', { name: '手机号登录' }).click()
+      await input.fill(contact)
+      await passwordField.fill('Never carry this over')
+      await page.getByRole('link', { name: '忘记密码？' }).click()
+      await expect(page).toHaveURL('/forgot-password')
+      await expect(input).toHaveValue(phone ? number : contact)
+      await expect(passwordField).toHaveCount(0)
+      await screenshot('reset-contact')
+      const resetPuzzle = page.waitForResponse('/api/v1/auth/reset-password-captcha')
+      await page.getByRole('button', { name: '获取验证码' }).click()
+      const resetData = (await (await resetPuzzle).json()).data
+      await expect(page.getByRole('slider')).toBeVisible()
+      await expect.poll(() => answers.has(resetData.captchaId)).toBe(true)
+      await slide(
+        page,
+        answers.get(resetData.captchaId)!,
+        resetData.width - resetData.pieceSize,
+        mobile,
+      )
+      await expect.poll(() => inbox.get(channel)).toMatch(/^\d{6}$/)
+      const resetCode = inbox.get(channel)!
+      await expect(page.getByRole('button', { name: /秒后重发/ })).toBeDisabled()
+      await page.reload()
+      await expect(page.getByRole('button', { name: /秒后重发/ })).toBeDisabled()
+      await expect(otp).toHaveValue('')
+      await screenshot('reset-sent')
+      await otp.fill(resetCode)
+      await page.getByRole('button', { name: '下一步' }).click()
+      const nextPassword = page.getByLabel('新密码', { exact: true })
+      const confirmPassword = page.getByLabel('确认新密码', { exact: true })
+      const resetButton = page.getByRole('button', { name: '确认重置' })
+      await expect(nextPassword).toBeVisible()
+      await page.reload()
+      await expect(nextPassword).toHaveValue('')
+      await screenshot('reset-password')
+      if (!mobile && !phone) {
+        await nextPassword.fill(password)
+        await confirmPassword.fill(password)
+        await resetButton.click()
+        await expect(page.getByRole('alert')).toContainText('新密码不能与原密码相同')
+        await expect(nextPassword).toHaveValue('')
+        await expect(confirmPassword).toHaveValue('')
+        await expect(nextPassword).toBeFocused()
+      }
+      const replacement = 'A bright morning with two cats'
+      await nextPassword.fill(replacement)
+      await confirmPassword.fill(replacement)
+      const stored = await page.evaluate(() => ({
+        local: { ...localStorage },
+        session: { ...sessionStorage },
+      }))
+      expect(stored.local).toEqual({})
+      expect(Object.keys(stored.session)).toEqual(['two-to.reset'])
+      expect(JSON.parse(stored.session['two-to.reset'])).toEqual({
+        channel: phone ? 'phone' : 'email',
+        value: phone ? number : contact,
+        until: expect.any(Number),
+      })
+      const resetResponse = page.waitForResponse('/api/v1/auth/reset-password')
+      await resetButton.click()
+      expect((await resetResponse).status()).toBe(200)
+      await expect(page.getByRole('heading', { name: '密码重置成功' })).toBeVisible()
+      await screenshot('reset-success')
+      await expect.poll(() => inbox.get(channel)).toMatch(/^\d{4}-\d\d-\d\d \d\d:\d\d$/)
+      expect((await (await page.request.post('/api/v1/auth/current')).json()).data).toBeNull()
+      await page.getByRole('button', { name: '返回登录' }).click()
+      await expect(page).toHaveURL('/login')
+      await expect(input).toHaveValue(phone ? number : contact)
+      await expect(passwordField).toHaveValue('')
+      expect(await page.evaluate(() => sessionStorage.getItem('two-to.reset'))).toBeNull()
+      if (mobile && phone) {
+        await passwordField.fill(password)
+        await login.click()
+        await expect(page.getByRole('alert')).toContainText('账号或密码有误')
+      }
+      await passwordField.fill(replacement)
+      await login.click()
+      await checkLoggedIn()
     })
   })
 }

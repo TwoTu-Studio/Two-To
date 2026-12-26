@@ -1,5 +1,5 @@
 import type { components } from '@/api/schema'
-import type { AuthMode } from './account'
+import type { AuthPageMode } from './account'
 
 export type Channel = 'phone' | 'email'
 export type Contact = { channel: Channel; value: string }
@@ -35,10 +35,10 @@ export function passwordFeedback(password: string, confirm: string) {
   return password === confirm ? '' : '两次输入的密码不一致，请重新确认。'
 }
 
-const keys = { register: 'two-to.registration', login: 'two-to.login' }
+const keys = { register: 'two-to.registration', login: 'two-to.login', reset: 'two-to.reset' }
 
 // The server owns the stage and deadlines. Only keep the contact needed for status queries.
-export function remember(contact: Contact | null, mode?: AuthMode) {
+export function remember(contact: Contact | null, mode?: AuthPageMode) {
   try {
     if (contact) {
       sessionStorage.setItem(
@@ -55,7 +55,7 @@ export function remember(contact: Contact | null, mode?: AuthMode) {
   }
 }
 
-export function pendingContact(mode: AuthMode = 'register'): Contact | null {
+export function pendingContact(mode: AuthPageMode = 'register'): Contact | null {
   try {
     const saved = JSON.parse(sessionStorage.getItem(keys[mode]) ?? 'null')
     if (

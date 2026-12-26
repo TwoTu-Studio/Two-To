@@ -1,5 +1,6 @@
 import { useEffect, useEffectEvent, useRef, useState, type FormEvent } from 'react'
 import { ArrowLeftRight } from 'lucide-react'
+import { Link } from 'react-router'
 import { ApiError } from '@/api/request'
 import { Feedback } from '@/components/Feedback'
 import { useAuthenticate, useConfirmSession } from './account'
@@ -13,6 +14,7 @@ type Props = {
   contact: Contact
   change: (value: Contact) => void
   notice: string
+  suffix: string
 }
 
 function failure(reason: unknown) {
@@ -21,7 +23,7 @@ function failure(reason: unknown) {
 
 const idle = { expiresAt: 0, resendAt: 0 }
 
-export function LoginForm({ contact, change, notice }: Props) {
+export function LoginForm({ contact, change, notice, suffix }: Props) {
   const login = useAuthenticate('login')
   const confirmSession = useConfirmSession()
   const { captcha, send, status } = useLoginRequests()
@@ -236,6 +238,21 @@ export function LoginForm({ contact, change, notice }: Props) {
             <PasswordField key={contact.channel} action={switchMethod} />
           )}
         </fieldset>
+        {!byCode && (
+          <div className="forgot-password">
+            <Link
+              to={'/forgot-password' + suffix}
+              className="link"
+              onClick={(event) => {
+                if (busy) event.preventDefault()
+                else remember(null)
+              }}
+              aria-disabled={busy}
+            >
+              忘记密码？
+            </Link>
+          </div>
+        )}
         {byCode && sent && !error && (
           <p role="status" className="login-hint">
             如该{contact.channel === 'phone' ? '手机号' : '邮箱'}已注册并验证，请查收登录验证码。

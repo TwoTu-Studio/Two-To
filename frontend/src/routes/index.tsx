@@ -8,12 +8,14 @@ import { SystemPage } from '@/pages/SystemPage'
 
 export function AppRoutes() {
   const { pathname } = useLocation()
-  const changed = useSessionChanged(['/login', '/register', '/app', '/app/new'].includes(pathname))
+  const changed = useSessionChanged(
+    ['/login', '/register', '/forgot-password', '/app', '/app/new'].includes(pathname),
+  )
   if (changed)
     return (
       <main className="session-check">
         <h1 className="text-2xl font-semibold">登录状态已变更</h1>
-        <p role="alert">其他标签页已登录或退出。请先核对当前账号，再继续操作。</p>
+        <p role="alert">其他标签页已登录、退出或重置密码。请先核对当前账号，再继续操作。</p>
         <a className="primary justify-self-center" href="/app">
           核对当前账号
         </a>
@@ -26,6 +28,7 @@ export function AppRoutes() {
       <Route path="/app/new" element={<SpacePage create />} />
       <Route path="/login" element={<AuthPage mode="login" />} />
       <Route path="/register" element={<AuthPage mode="register" />} />
+      <Route path="/forgot-password" element={<AuthPage mode="reset" />} />
       <Route path="/app" element={<SpacePage />} />
       <Route path="/demo" element={<SpacePage demo />} />
       <Route path="/system/health" element={<SystemPage />} />
