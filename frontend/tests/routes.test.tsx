@@ -18,6 +18,8 @@ test('public pages render without a backend', () => {
   const login = render('/login')
   expect(login).toContain('欢迎回来')
   expect(login).toContain('current-password')
+  expect(login).toContain('验证码登录')
+  expect(login).toContain('手机号登录')
   expect(login).toContain('/register')
   const register = render('/register')
   expect(register).toContain('邮箱注册')

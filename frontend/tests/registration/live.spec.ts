@@ -175,13 +175,68 @@ for (const { mobile, phone } of [
       await page.reload()
       await page.getByRole('button', { name: '退出登录' }).click()
       await expect(page).toHaveURL(/\/login$/)
+      const login = page.getByRole('button', { name: '登录', exact: true })
+      const passwordField = page.getByLabel('密码', { exact: true })
+      async function finishLoginPuzzle(purpose: 'password' | 'code') {
+        const challenge = page.waitForResponse('/api/v1/auth/login-captcha')
+        if (purpose === 'password') await login.click()
+        else await page.getByRole('button', { name: '获取验证码' }).click()
+        const response = await challenge
+        expect(response.request().postDataJSON().purpose).toBe(purpose)
+        const data = (await response.json()).data
+        await expect(page.getByRole('slider')).toBeVisible()
+        await screenshot('login-puzzle-' + purpose)
+        await expect.poll(() => answers.has(data.captchaId)).toBe(true)
+        await slide(page, answers.get(data.captchaId)!, data.width - data.pieceSize, mobile)
+      }
+      async function checkLoggedIn() {
+        await expect(page).toHaveURL('/')
+        await expect(page.getByRole('link', { name: '我的空间' })).toBeVisible()
+        await page.reload()
+        await page.getByRole('link', { name: '我的空间' }).click()
+        await expect(viewer).toHaveText(
+          phone ? '+86' + number.slice(0, 3) + '****' + number.slice(-4) : contact,
+        )
+        await page.getByRole('button', { name: '退出登录' }).click()
+        await expect(page.getByRole('heading', { name: '欢迎回来' })).toBeVisible()
+      }
+
       if (phone) await page.getByRole('button', { name: '手机号登录' }).click()
+      await screenshot('login-password')
       await input.fill(contact)
-      await page.getByLabel('密码', { exact: true }).fill(password)
-      await page.getByRole('button', { name: '登录', exact: true }).click()
-      await expect(page).toHaveURL(/\/app$/)
-      await page.getByRole('button', { name: '退出登录' }).click()
-      await expect(page.getByRole('heading', { name: '欢迎回来' })).toBeVisible()
+      if (mobile && phone) {
+        for (let attempt = 0; attempt < 3; attempt++) {
+          await passwordField.fill('Incorrect sample ' + attempt)
+          const rejected = page.waitForResponse('/api/v1/auth/login')
+          await login.click()
+          expect((await rejected).status()).toBe(401)
+          await expect(page.getByRole('alert')).toContainText('账号或密码有误')
+        }
+        await passwordField.fill(password)
+        await finishLoginPuzzle('password')
+      } else {
+        await passwordField.fill(password)
+        await login.click()
+      }
+      await checkLoggedIn()
+
+      inbox.delete(channel)
+      if (phone) await page.getByRole('button', { name: '手机号登录' }).click()
+      await page.getByRole('button', { name: '验证码登录' }).click()
+      await screenshot('login-code')
+      await input.fill(contact)
+      await finishLoginPuzzle('code')
+      await expect.poll(() => inbox.has(channel)).toBeTruthy()
+      await expect(page.getByRole('button', { name: /秒后重发/ })).toBeDisabled()
+      await page.reload()
+      await expect(input).toHaveValue(phone ? number : contact)
+      await expect(page.getByRole('button', { name: /秒后重发/ })).toBeDisabled()
+      await expect(otp).toHaveValue('')
+      await screenshot('login-sent')
+      await otp.fill(inbox.get(channel)!)
+      await login.click()
+      await checkLoggedIn()
+      expect(await page.evaluate(() => sessionStorage.getItem('two-to.login'))).toBeNull()
     })
   })
 }

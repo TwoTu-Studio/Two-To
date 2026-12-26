@@ -129,6 +129,74 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/api/v1/auth/login-captcha': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** 获取发码或密码登录专用拼图 */
+    post: operations['loginCaptcha']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/auth/send-login-code': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** 校验拼图并申请登录验证码 */
+    post: operations['sendLoginCode']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/auth/login-code-status': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** 查询登录验证码剩余时间 */
+    post: operations['loginCodeStatus']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/auth/login-by-code': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** 凭登录验证码登录已核验账号 */
+    post: operations['loginByCode']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/api/v1/auth/login': {
     parameters: {
       query?: never
@@ -138,7 +206,7 @@ export interface paths {
     }
     get?: never
     put?: never
-    /** 登录 */
+    /** 使用密码登录，风险触发时需同时提交滑块答案 */
     post: operations['login']
     delete?: never
     options?: never
@@ -423,21 +491,6 @@ export interface components {
        */
       phone?: string | null
     }
-    /** Credentials */
-    Credentials: {
-      /** Email */
-      email?: string | null
-      /**
-       * Phone
-       * @description 中国大陆手机号，可带 +86
-       */
-      phone?: string | null
-      /**
-       * Password
-       * Format: password
-       */
-      password: string
-    }
     /** DependencyData */
     DependencyData: {
       /**
@@ -508,6 +561,22 @@ export interface components {
        */
       serverTime: string
     }
+    /** LoginCaptcha */
+    LoginCaptcha: {
+      /** Email */
+      email?: string | null
+      /**
+       * Phone
+       * @description 中国大陆手机号，可带 +86
+       */
+      phone?: string | null
+      /**
+       * Purpose
+       * @default code
+       * @enum {string}
+       */
+      purpose: 'code' | 'password'
+    }
     /** NewEntry */
     NewEntry: {
       /** Petid */
@@ -534,6 +603,22 @@ export interface components {
       /** Arrivaldate */
       arrivalDate?: string | null
     }
+    /** PasswordLogin */
+    PasswordLogin: {
+      /** Email */
+      email?: string | null
+      /**
+       * Phone
+       * @description 中国大陆手机号，可带 +86
+       */
+      phone?: string | null
+      /**
+       * Password
+       * Format: password
+       */
+      password: string
+      captcha?: components['schemas']['PuzzleAnswer'] | null
+    }
     /** PetData */
     PetData: {
       /** Petname */
@@ -549,6 +634,16 @@ export interface components {
       arrivalDate?: string | null
       /** Id */
       id: number
+    }
+    /** PuzzleAnswer */
+    PuzzleAnswer: {
+      /** Captchaid */
+      captchaId: string
+      /**
+       * Offsetx
+       * @description 拼图片左上角在原图中的水平像素位置
+       */
+      offsetX: number
     }
     /** Registration */
     Registration: {
@@ -592,13 +687,6 @@ export interface components {
     }
     /** SendCode */
     SendCode: {
-      /** Email */
-      email?: string | null
-      /**
-       * Phone
-       * @description 中国大陆手机号，可带 +86
-       */
-      phone?: string | null
       /** Captchaid */
       captchaId: string
       /**
@@ -606,6 +694,13 @@ export interface components {
        * @description 拼图片左上角在原图中的水平像素位置
        */
       offsetX: number
+      /** Email */
+      email?: string | null
+      /**
+       * Phone
+       * @description 中国大陆手机号，可带 +86
+       */
+      phone?: string | null
     }
     /** SentCode */
     SentCode: {
@@ -1041,7 +1136,7 @@ export interface operations {
       }
     }
   }
-  login: {
+  loginCaptcha: {
     parameters: {
       query?: never
       header?: never
@@ -1050,7 +1145,196 @@ export interface operations {
     }
     requestBody: {
       content: {
-        'application/json': components['schemas']['Credentials']
+        'application/json': components['schemas']['LoginCaptcha']
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiResponse_CaptchaData_']
+        }
+      }
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiResponse_NoneType_']
+        }
+      }
+      /** @description Unprocessable Content */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiResponse_NoneType_']
+        }
+      }
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiResponse_NoneType_']
+        }
+      }
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiResponse_NoneType_']
+        }
+      }
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiResponse_NoneType_']
+        }
+      }
+    }
+  }
+  sendLoginCode: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['SendCode']
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiResponse_SentCode_']
+        }
+      }
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiResponse_NoneType_']
+        }
+      }
+      /** @description Unprocessable Content */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiResponse_NoneType_']
+        }
+      }
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiResponse_NoneType_']
+        }
+      }
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiResponse_NoneType_']
+        }
+      }
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiResponse_NoneType_']
+        }
+      }
+    }
+  }
+  loginCodeStatus: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['Contact']
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiResponse_SentCode_']
+        }
+      }
+      /** @description Unprocessable Content */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiResponse_NoneType_']
+        }
+      }
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiResponse_NoneType_']
+        }
+      }
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiResponse_NoneType_']
+        }
+      }
+    }
+  }
+  loginByCode: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['VerifyCode']
       }
     }
     responses: {
@@ -1061,6 +1345,75 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['ApiResponse_AccountData_']
+        }
+      }
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiResponse_NoneType_']
+        }
+      }
+      /** @description Unprocessable Content */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiResponse_NoneType_']
+        }
+      }
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiResponse_NoneType_']
+        }
+      }
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiResponse_NoneType_']
+        }
+      }
+    }
+  }
+  login: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['PasswordLogin']
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiResponse_AccountData_']
+        }
+      }
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiResponse_NoneType_']
         }
       }
       /** @description Unauthorized */

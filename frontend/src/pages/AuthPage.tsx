@@ -11,7 +11,11 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
   const viewer = useAccount()
   const [search] = useSearchParams()
   const { after, suffix } = authDestination(search)
-  if (viewer.data) return <Navigate to={after} replace />
+  if (viewer.data) {
+    if (mode === 'register') return <Navigate to={after} replace />
+    const intent = suffix && search.get('breed')
+    return <Navigate to="/" replace state={intent ? { owner: viewer.data.id, intent } : null} />
+  }
   return (
     <main className="auth-layout">
       <title>{mode === 'login' ? '登录 · Two-To' : '注册 · Two-To'}</title>

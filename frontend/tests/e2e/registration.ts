@@ -10,11 +10,11 @@ export function respond(
   return route.fulfill({ status, json: { code, message, data, logId: 'registration-log' } })
 }
 
-export async function mockRegistration(page: Page) {
+export async function mockPuzzle(page: Page, path: string) {
   const image =
     'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII='
   let sequence = 0
-  await page.route('/api/v1/auth/registration-captcha', (r) =>
+  await page.route(path, (r) =>
     respond(r, {
       captchaId: String(++sequence).padStart(32, '0'),
       background: image,
@@ -26,6 +26,10 @@ export async function mockRegistration(page: Page) {
       expiresIn: 120,
     }),
   )
+}
+
+export async function mockRegistration(page: Page) {
+  await mockPuzzle(page, '/api/v1/auth/registration-captcha')
   await page.route('/api/v1/auth/send-registration-code', (r) =>
     respond(r, { expiresIn: 300, resendAfter: 60 }),
   )

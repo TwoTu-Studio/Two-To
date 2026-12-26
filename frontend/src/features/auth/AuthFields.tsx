@@ -1,4 +1,4 @@
-import { useState, type Ref } from 'react'
+import { useState, type ReactNode, type Ref } from 'react'
 import {
   ArrowRight,
   Eye,
@@ -75,7 +75,11 @@ export function CodeField({
   change,
   countdown,
   resend,
+  sent = true,
+  action,
 }: {
+  sent?: boolean
+  action?: ReactNode
   ref: Ref<HTMLInputElement>
   phone: boolean
   code: string
@@ -85,7 +89,10 @@ export function CodeField({
 }) {
   return (
     <div>
-      <label htmlFor="code">{phone ? '短信验证码' : '邮箱验证码'}</label>
+      <div className="auth-field-heading">
+        <label htmlFor="code">{phone ? '短信验证码' : '邮箱验证码'}</label>
+        {action}
+      </div>
       <div className="field with-icon otp-field">
         <KeyRound size={18} aria-hidden />
         <input
@@ -100,16 +107,18 @@ export function CodeField({
           onChange={(e) => change(e.target.value.replace(/\D/g, '').slice(0, 6))}
         />
         <button type="button" className="resend link" disabled={!!countdown} onClick={resend}>
-          {countdown ? countdown + ' 秒后重发' : '重新发送'}
+          {countdown ? countdown + ' 秒后重发' : sent ? '重新发送' : '获取验证码'}
         </button>
       </div>
-      <details className="code-help">
-        <summary>没收到验证码？</summary>
-        <p>
-          {phone ? '请核对手机号，并检查短信拦截记录。' : '请核对邮箱地址，并检查垃圾邮件。'}
-          倒计时结束后可重新发送，请使用最近一次申请的验证码。
-        </p>
-      </details>
+      {sent && (
+        <details className="code-help">
+          <summary>没收到验证码？</summary>
+          <p>
+            {phone ? '请核对手机号，并检查短信拦截记录。' : '请核对邮箱地址，并检查垃圾邮件。'}
+            倒计时结束后可重新发送，请使用最近一次申请的验证码。
+          </p>
+        </details>
+      )}
     </div>
   )
 }
@@ -117,7 +126,9 @@ export function CodeField({
 export function PasswordField({
   confirm = false,
   register = false,
+  action,
 }: {
+  action?: ReactNode
   confirm?: boolean
   register?: boolean
 }) {
@@ -126,7 +137,10 @@ export function PasswordField({
   const id = confirm ? 'confirm' : 'password'
   return (
     <div>
-      <label htmlFor={id}>{label}</label>
+      <div className="auth-field-heading">
+        <label htmlFor={id}>{label}</label>
+        {action}
+      </div>
       <div className="field with-icon">
         <LockKeyhole aria-hidden size={18} />
         <input

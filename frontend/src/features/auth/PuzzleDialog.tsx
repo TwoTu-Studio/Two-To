@@ -9,6 +9,8 @@ type Props = {
   message: Error | null
   refreshing: boolean
   sending: boolean
+  submittingLabel?: string
+  instruction?: string
   onRefresh: () => void
   onClose: () => void
   onSubmit: (offsetX: number) => void
@@ -19,6 +21,8 @@ export function PuzzleDialog({
   message,
   refreshing,
   sending,
+  submittingLabel = '正在发送',
+  instruction,
   onRefresh,
   onClose,
   onSubmit,
@@ -38,7 +42,7 @@ export function PuzzleDialog({
   }
   return (
     <AuthDialog title="滑块验证" onClose={onClose} busy={busy}>
-      <p className="dialog-intro">向右拖动滑块，让拼图对准缺口。</p>
+      <p className="dialog-intro">{instruction ?? '向右拖动滑块，让拼图对准缺口。'}</p>
       <div className="puzzle-art" style={{ aspectRatio: width + '/' + height }}>
         <img
           src={background}
@@ -62,7 +66,7 @@ export function PuzzleDialog({
             {busy ? (
               <>
                 <LoaderCircle size={18} className="motion-safe:animate-spin" />
-                {sending ? '正在发送' : '正在换图'}
+                {sending ? submittingLabel : '正在换图'}
               </>
             ) : (
               <button type="button" onClick={onRefresh}>

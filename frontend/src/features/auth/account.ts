@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { api } from '@/api/client'
 import { unwrap } from '@/api/request'
 import type { components } from '@/api/schema'
 import { remember } from './contact'
 
 export type AuthMode = 'login' | 'register'
-type Login = components['schemas']['Credentials']
+type Login = components['schemas']['PasswordLogin'] | components['schemas']['VerifyCode']
 type Signup = components['schemas']['Registration'] & { agreementVersion: string }
 export const accountKey = ['account'] as const
 
@@ -42,23 +42,43 @@ export function useAccount() {
   })
 }
 
+function sessionChanged(client: QueryClient) {
+  remember(null)
+  client.removeQueries({ queryKey: ['space'] })
+  sessions?.postMessage('changed')
+}
+
+// A dropped response can still set a cookie. Other tabs must also recheck their session.
+export function useConfirmSession() {
+  const client = useQueryClient()
+  const { refetch } = useAccount()
+  return async () => {
+    const current = await refetch()
+    if (!current.isSuccess || !current.data) return false
+    sessionChanged(client)
+    return true
+  }
+}
+
 export function useAuthenticate<M extends AuthMode>(mode: M) {
   const client = useQueryClient()
   return useMutation({
-    mutationFn: (body: M extends 'register' ? Signup : Login) =>
-      unwrap(
+    mutationFn: (body: M extends 'register' ? Signup : Login) => {
+      const signal = AbortSignal.timeout(20000)
+      if ('code' in body) return unwrap(api.POST('/api/v1/auth/login-by-code', { body, signal }))
+      return unwrap(
         mode === 'login'
-          ? api.POST('/api/v1/auth/login', { body })
-          : api.POST('/api/v1/auth/register', { body, signal: AbortSignal.timeout(20000) }),
-      ),
+          ? api.POST('/api/v1/auth/login', { body, signal })
+          : api.POST('/api/v1/auth/register', { body, signal }),
+      )
+    },
+    retry: false,
     gcTime: 0,
     networkMode: 'always',
     onSuccess: async (account) => {
-      remember(null)
       await client.cancelQueries({ queryKey: accountKey })
-      client.removeQueries({ queryKey: ['space'] })
       client.setQueryData(accountKey, account)
-      sessions?.postMessage('changed')
+      sessionChanged(client)
     },
   })
 }
@@ -69,11 +89,9 @@ export function useLogout() {
     mutationFn: () => unwrap(api.POST('/api/v1/auth/logout')),
     networkMode: 'always',
     onSuccess: async () => {
-      remember(null)
       await client.cancelQueries({ queryKey: accountKey })
       client.setQueryData(accountKey, null)
-      sessions?.postMessage('changed')
-      client.removeQueries({ queryKey: ['space'] })
+      sessionChanged(client)
     },
   })
 }

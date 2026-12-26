@@ -2,7 +2,7 @@ import { useEffect, useEffectEvent, useRef, useState, type FormEvent } from 'rea
 import { Check, CircleCheck, LoaderCircle } from 'lucide-react'
 import { ApiError } from '@/api/request'
 import { Feedback } from '@/components/Feedback'
-import { useAccount, useAuthenticate } from './account'
+import { useAuthenticate, useConfirmSession } from './account'
 import { Agreements } from './Agreements'
 import { CodeField, ContactFields, PasswordField, Submit } from './AuthFields'
 import {
@@ -47,7 +47,7 @@ function uncertain(error: unknown) {
 export function RegistrationForm({ contact, change, suffix, goToLogin }: Props) {
   const { captcha, send, verify, status } = useRegistrationRequests()
   const register = useAuthenticate('register')
-  const viewer = useAccount()
+  const confirmSession = useConfirmSession()
   const [progress, setProgress] = useState<Progress>(start)
   const [puzzle, setPuzzle] = useState<Puzzle | null>(null)
   const [code, setCode] = useState('')
@@ -85,9 +85,7 @@ export function RegistrationForm({ contact, change, suffix, goToLogin }: Props) 
     const expiresAt = time + next.expiresIn * 1000
     setResume(false)
     if (next.stage === 'registered') {
-      const current = await viewer.refetch()
-      remember(null)
-      if (!current.data) goToLogin('账号已创建，请使用刚设置的密码登录。')
+      if (!(await confirmSession())) goToLogin('账号已创建，请使用刚设置的密码登录。')
     } else if (next.stage === 'login') {
       goToLogin('这个' + (phone ? '手机号' : '邮箱') + '已有账号，请使用原密码登录。')
     } else if (next.stage === 'verified' && next.agreementVersion) {

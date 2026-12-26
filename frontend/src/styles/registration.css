@@ -58,6 +58,29 @@
   font-weight: 600;
   border-bottom-color: currentColor;
 }
+.auth-field-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 9px;
+}
+.auth-field-heading label {
+  margin: 0;
+}
+.auth-field-heading .link {
+  font-size: 14px;
+  gap: 5px;
+  min-height: 42px;
+  margin-block: -10px;
+}
+.login-hint {
+  margin-top: 12px;
+  color: var(--color-muted);
+  font-size: 13px;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
 .auth-prefix {
   color: var(--color-ink);
   padding-right: 13px;

@@ -3,9 +3,9 @@ import { Link } from 'react-router'
 import { profilePath } from './paths'
 import { readDraft } from './draft'
 import { questions } from './quiz'
-import { findBreed } from './breeds'
+import { findBreed, type Breed } from './breeds'
 
-export function JourneyChoices({ owner }: { owner?: number }) {
+export function JourneyChoices({ owner, profileBreed }: { owner?: number; profileBreed?: Breed }) {
   const { step, intent } = readDraft(owner)
   const selected = findBreed(intent)
   const complete = step === questions.length
@@ -28,7 +28,7 @@ export function JourneyChoices({ owner }: { owner?: number }) {
           </span>
           <ArrowRight aria-hidden size={19} />
         </Link>
-        <Link to={profilePath(!!owner, selected)}>
+        <Link to={profilePath(!!owner, profileBreed ?? selected)}>
           <PawPrint aria-hidden size={25} strokeWidth={1.65} />
           <span>
             <strong>我已经养宠</strong>

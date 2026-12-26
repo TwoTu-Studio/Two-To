@@ -103,6 +103,8 @@ test('login error, password visibility and expired session', async ({ page }) =>
   await page.route('/api/v1/pet/detail', (r) => reply(r, null, 401, '11003', '登录已过期'))
   const expired = page.waitForResponse('/api/v1/pet/detail')
   await page.getByRole('button', { name: '登录', exact: true }).click()
+  await expect(page).toHaveURL('/')
+  await page.getByRole('link', { name: '我的空间' }).click()
   await expired
   await expect(page).toHaveURL(/\/login$/)
 })

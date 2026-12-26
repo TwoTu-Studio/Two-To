@@ -1,4 +1,5 @@
 import type { components } from '@/api/schema'
+import type { AuthMode } from './account'
 
 export type Channel = 'phone' | 'email'
 export type Contact = { channel: Channel; value: string }
@@ -34,24 +35,29 @@ export function passwordFeedback(password: string, confirm: string) {
   return password === confirm ? '' : '两次输入的密码不一致，请重新确认。'
 }
 
-const key = 'two-to.registration'
+const keys = { register: 'two-to.registration', login: 'two-to.login' }
 
 // The server owns the stage and deadlines. Only keep the contact needed for status queries.
-export function remember(contact: Contact | null) {
+export function remember(contact: Contact | null, mode?: AuthMode) {
   try {
     if (contact) {
-      sessionStorage.setItem(key, JSON.stringify({ ...contact, until: Date.now() + 30 * 60_000 }))
+      sessionStorage.setItem(
+        keys[mode ?? 'register'],
+        JSON.stringify({ ...contact, until: Date.now() + (mode === 'login' ? 5 : 30) * 60_000 }),
+      )
+    } else if (mode) {
+      sessionStorage.removeItem(keys[mode])
     } else {
-      sessionStorage.removeItem(key)
+      for (const key of Object.values(keys)) sessionStorage.removeItem(key)
     }
   } catch {
-    // Private browsing may disable storage. In-page registration still works.
+    // Private browsing may disable storage. The current form still works.
   }
 }
 
-export function pendingContact(): Contact | null {
+export function pendingContact(mode: AuthMode = 'register'): Contact | null {
   try {
-    const saved = JSON.parse(sessionStorage.getItem(key) ?? 'null')
+    const saved = JSON.parse(sessionStorage.getItem(keys[mode]) ?? 'null')
     if (
       saved &&
       (saved.channel === 'phone' || saved.channel === 'email') &&

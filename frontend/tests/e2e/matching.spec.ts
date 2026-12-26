@@ -159,6 +159,7 @@ test('owners can bypass the quiz and existing pets cannot be replaced by a recom
   await page.route('/api/v1/growth/list', (r) => reply(r, emptyDiary))
   for (const url of ['/', '/app/new?breed=whippet']) {
     await page.goto(url)
+    if (url === '/') await page.getByRole('link', { name: '我的空间' }).click()
     await expect(page.getByRole('heading', { name: '团子' })).toBeVisible()
     await expect(page).toHaveURL(/\/app$/)
   }
