@@ -9,6 +9,7 @@ from app.core.config import Settings
 from app.core.http import install_http_handlers
 from app.db.session import create_engine
 from app.infrastructure.redis import create_redis
+from app.infrastructure.registration_delivery import RegistrationDelivery
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -26,6 +27,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             await engine.dispose()
 
     application = FastAPI(title=settings.app_name, lifespan=lifespan)
+    application.state.settings = settings
+    application.state.registration_delivery = RegistrationDelivery(settings)
     install_http_handlers(application)
     application.include_router(v1_router)
     return application

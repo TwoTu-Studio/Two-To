@@ -1,18 +1,127 @@
-from pydantic import EmailStr, Field, SecretStr, field_validator
+import re
+from typing import Literal, Self
+
+import phonenumbers
+from pydantic import ConfigDict, EmailStr, Field, SecretStr, field_validator, model_validator
 
 from app.common.responses import ApiModel
 
 
-class Credentials(ApiModel):
-    email: EmailStr
-    password: SecretStr = Field(min_length=8, max_length=128)
+class Contact(ApiModel):
+    """Exactly one contact. All operations use the same canonical representation."""
+
+    model_config = ConfigDict(extra="forbid", hide_input_in_errors=True)
+    email: EmailStr | None = Field(default=None, max_length=254)
+    phone: str | None = Field(default=None, max_length=32, description="中国大陆手机号，可带 +86")
 
     @field_validator("email")
     @classmethod
-    def normalize_email(cls, value: str) -> str:
-        return value.lower()
+    def normalize_email(cls, value: str | None) -> str | None:
+        return value.lower() if value else None
+
+    @field_validator("phone")
+    @classmethod
+    def normalize_phone(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        digits = re.sub(r"[ -]", "", value.strip()).removeprefix("+86")
+        if re.fullmatch(r"1[3-9][0-9]{9}", digits):
+            number = phonenumbers.parse("+86" + digits)
+            if phonenumbers.number_type(number) == phonenumbers.PhoneNumberType.MOBILE:
+                return "+86" + digits
+        raise ValueError("请填写中国大陆手机号")
+
+    @model_validator(mode="after")
+    def one_contact(self) -> Self:
+        if (self.phone is None) == (self.email is None):
+            raise ValueError("邮箱和手机号必须且只能填写一个")
+        return self
+
+    @property
+    def address(self) -> str:
+        return self.phone or self.email or ""
+
+    @property
+    def channel(self) -> Literal["email", "sms"]:
+        return "sms" if self.phone else "email"
+
+
+class Credentials(Contact):
+    # Older accounts can still sign in with their original password.
+    password: SecretStr = Field(min_length=8, max_length=128)
+
+
+class Registration(Credentials):
+    password: SecretStr = Field(min_length=15, max_length=128)
+    agreement_version: str | None = Field(
+        default=None,
+        max_length=64,
+        description="用户明确同意后回传的协议版本，缺失或过期不创建账号",
+    )
+
+    @field_validator("password")
+    @classmethod
+    def check_password(cls, value: SecretStr) -> SecretStr:
+        password = value.get_secret_value().strip().casefold()
+        if (
+            len(set(password)) < 4
+            or password
+            in {
+                "123456789012345",
+                "1234567890123456",
+                "12345678901234567890",
+                "qwertyuiopasdfgh",
+                "qwertyuiopasdfghjkl",
+                "password12345678",
+            }
+            or re.fullmatch(r"(.{1,8})\1+", password)
+        ):
+            raise ValueError("密码过于常见或重复")
+        return value
+
+
+class CaptchaData(ApiModel):
+    captcha_id: str
+    background: str = Field(description="PNG data URL")
+    piece: str = Field(description="透明拼图片 PNG data URL")
+    width: int
+    height: int
+    piece_size: int
+    piece_y: int
+    expires_in: int
+
+
+class SendCode(Contact):
+    captcha_id: str = Field(pattern="^[a-f0-9]{32}$")
+    offset_x: int = Field(
+        strict=True, ge=0, le=320, description="拼图片左上角在原图中的水平像素位置"
+    )
+
+
+class SentCode(ApiModel):
+    expires_in: int
+    resend_after: int
+
+
+class VerifyCode(Contact):
+    code: SecretStr = Field(min_length=6, max_length=6)
+
+    @field_validator("code")
+    @classmethod
+    def digits(cls, value: SecretStr) -> SecretStr:
+        if not re.fullmatch("[0-9]{6}", value.get_secret_value()):
+            raise ValueError("请填写六位数字验证码")
+        return value
+
+
+class RegistrationStatus(ApiModel):
+    stage: Literal["start", "sent", "verified", "login", "registered"]
+    expires_in: int = 0
+    resend_after: int = 0
+    agreement_version: str | None = None
 
 
 class AccountData(ApiModel):
     id: int
-    email: str
+    email: str | None = None
+    phone: str | None = Field(default=None, description="仅返回脱敏手机号")
