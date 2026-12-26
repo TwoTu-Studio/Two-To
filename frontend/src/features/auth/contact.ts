@@ -48,10 +48,16 @@ export function passwordFeedback(password: string, confirm: string) {
   return password === confirm ? '' : '两次输入的密码不一致，请重新确认。'
 }
 
-const keys = { register: 'two-to.registration', login: 'two-to.login', reset: 'two-to.reset' }
+type VerificationMode = AuthPageMode | 'bind'
+const keys = {
+  bind: 'two-to.binding',
+  register: 'two-to.registration',
+  login: 'two-to.login',
+  reset: 'two-to.reset',
+}
 
 // The server owns the stage and deadlines. Only keep the contact needed for status queries.
-export function remember(contact: Contact | null, mode?: AuthPageMode) {
+export function remember(contact: Contact | null, mode?: VerificationMode) {
   try {
     if (contact) {
       sessionStorage.setItem(
@@ -68,7 +74,7 @@ export function remember(contact: Contact | null, mode?: AuthPageMode) {
   }
 }
 
-export function pendingContact(mode: AuthPageMode = 'register'): Contact | null {
+export function pendingContact(mode: VerificationMode = 'register'): Contact | null {
   try {
     const saved = JSON.parse(sessionStorage.getItem(keys[mode]) ?? 'null')
     if (

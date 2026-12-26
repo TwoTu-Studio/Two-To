@@ -13,7 +13,7 @@ import {
 } from './registration'
 
 type Options = {
-  mode: 'reset'
+  mode: 'reset' | 'bind'
   contact: Contact
   submitting: boolean
   onFinish: (stage: 'completed') => void | Promise<void>
@@ -34,7 +34,7 @@ export function uncertain(error: unknown) {
 }
 
 export function useVerification({ mode, contact, submitting, onFinish }: Options) {
-  const { captcha, send, verify, status } = useVerificationRequests()
+  const { captcha, send, verify, status } = useVerificationRequests(mode)
   const [progress, setProgress] = useState<Progress>(start)
   const [puzzle, setPuzzle] = useState<Puzzle | null>(null)
   const [code, setCode] = useState('')
@@ -174,10 +174,14 @@ export function useVerification({ mode, contact, submitting, onFinish }: Options
     }
   }
 
-  async function verifyCode() {
+  async function verifyCode(currentPassword?: string) {
     if (!/^\d{6}$/.test(code)) return setError(new ApiError('请输入收到的 6 位数字验证码。'))
     try {
-      const next = await verify.mutateAsync({ ...body, code })
+      const next = await verify.mutateAsync({
+        ...body,
+        code,
+        ...(currentPassword ? { currentPassword } : {}),
+      })
       await showStage(next)
     } catch (reason) {
       if (reason instanceof ApiError && reason.code === '11007') {
@@ -221,7 +225,7 @@ export function useVerification({ mode, contact, submitting, onFinish }: Options
       ) : (
         <p role="status">
           <LoaderCircle size={18} className="motion-safe:animate-spin" />
-          正在恢复找回密码进度…
+          正在恢复{mode === 'bind' ? '绑定' : '找回密码'}进度…
         </p>
       )}
     </div>

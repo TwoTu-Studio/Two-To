@@ -382,7 +382,7 @@
 
 .username-hint {
   margin-top: 6px;
-  color: var(--muted, #74675c);
+  color: var(--color-muted);
   font-size: 12px;
   line-height: 1.6;
 }

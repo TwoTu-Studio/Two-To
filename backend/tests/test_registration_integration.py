@@ -61,7 +61,7 @@ def test_username_registration_without_delivery(account_client):
     assert row.agreement_version == "test-v1" and row.agreed_at
     assert row.password_hash.startswith("$argon2")
     assert not row.email_verified_at and not row.phone_verified_at
-    client.app.state.registration_delivery.send.assert_not_awaited()
+    client.app.state.binding_delivery.send.assert_not_awaited()
     assert client.post(AUTH + "register", json=body).json()["code"] == "11005"
     client.post(AUTH + "logout")
     duplicate = client.post(AUTH + "register", json=signup(client, "pear_123"))

@@ -7,7 +7,7 @@ from redis.exceptions import RedisError
 from app.common.errors import BusinessError
 from app.common.responses import ApiResponse, success
 from app.db.session import Database
-from app.modules.auth import password_reset, service
+from app.modules.auth import binding, password_reset, service
 from app.modules.auth.dependencies import SESSION_COOKIE, RedisClient, Viewer, current_account
 from app.modules.auth.registration import (
     FLOW_TTL,
@@ -17,6 +17,8 @@ from app.modules.auth.registration import (
 )
 from app.modules.auth.schemas import (
     AccountData,
+    BindContact,
+    BindingStatus,
     CaptchaData,
     Contact,
     LoginCaptcha,
@@ -63,6 +65,7 @@ async def _limit(request: Request, redis: RedisClient) -> None:
 
 
 SIGNUP_COOKIE = "two_to_registration"
+BIND_COOKIE = "two_to_binding"
 RESET_COOKIE = "two_to_password_reset"
 LOGIN_COOKIES = {"login": "two_to_login", "password": "two_to_password_challenge"}
 registration_errors = {
@@ -163,6 +166,9 @@ def _login_flow(
 
 
 async def _clear_login(request: Request, response: Response, redis: RedisClient) -> None:
+    if token := request.cookies.get(BIND_COOKIE):
+        await clear_flow(redis, token, "bind", request.cookies.get(SESSION_COOKIE, ""))
+        response.delete_cookie(BIND_COOKIE, path="/api/v1/auth", httponly=True, samesite="strict")
     for purpose, name in {**LOGIN_COOKIES, "reset": RESET_COOKIE}.items():
         if token := request.cookies.get(name):
             await clear_flow(redis, token, purpose)
@@ -292,6 +298,85 @@ async def set_username(
 ) -> ApiResponse[AccountData]:
     account = await service.set_username(db, viewer, data)
     return success(request, account)
+
+
+def _binding_flow(request: Request, redis: RedisClient, contact: Contact) -> VerificationFlow:
+    return VerificationFlow(
+        redis,
+        request.app.state.settings,
+        contact,
+        request.client.host if request.client else "unknown",
+        request.cookies.get(BIND_COOKIE),
+        purpose="bind",
+        session=request.cookies[SESSION_COOKIE],
+    )
+
+
+binding_errors = {
+    **registration_errors,
+    401: {"model": ApiResponse[None]},
+    409: {"model": ApiResponse[None]},
+}
+
+
+@router.post(
+    "/binding-captcha",
+    operation_id="bindingCaptcha",
+    summary="获取绑定拼图",
+    responses=binding_errors,
+)
+async def binding_captcha(
+    contact: Contact, request: Request, response: Response, redis: RedisClient, viewer: Viewer
+) -> ApiResponse[CaptchaData]:
+    request.app.state.binding_delivery.require_channel(contact.channel)
+    flow = _binding_flow(request, redis, contact)
+    puzzle = await flow.puzzle()
+    _set_flow_cookie(request, response, BIND_COOKIE, flow.token)
+    return success(request, puzzle)
+
+
+@router.post(
+    "/send-binding-code",
+    operation_id="sendBindingCode",
+    summary="核验拼图并发送绑定验证码",
+    responses=binding_errors,
+)
+async def send_binding_code(
+    data: SendCode, request: Request, redis: RedisClient, viewer: Viewer
+) -> ApiResponse[SentCode]:
+    flow = _binding_flow(request, redis, data)
+    result = await flow.send(
+        data, request.app.state.binding_delivery, resolve_account=lambda: binding.resolve(viewer)
+    )
+    request.state.logger.info("绑定验证码已受理 channel=%s", data.channel)
+    return success(request, result)
+
+
+@router.post(
+    "/binding-status",
+    operation_id="bindingStatus",
+    summary="查询当前账号绑定进度",
+    responses=binding_errors,
+)
+async def binding_status(
+    data: Contact, request: Request, redis: RedisClient, viewer: Viewer, db: Database
+) -> ApiResponse[BindingStatus]:
+    return success(request, await binding.status(db, viewer, _binding_flow(request, redis, data)))
+
+
+@router.post(
+    "/bind-contact",
+    operation_id="bindContact",
+    summary="验证并绑定邮箱或手机号",
+    dependencies=[Depends(_limit)],
+    responses=binding_errors,
+)
+async def bind_contact(
+    data: BindContact, request: Request, redis: RedisClient, viewer: Viewer, db: Database
+) -> ApiResponse[BindingStatus]:
+    await binding.bind(db, viewer, _binding_flow(request, redis, data), data)
+    request.state.logger.info("已绑定联系方式 channel=%s", data.channel)
+    return success(request, BindingStatus(stage="completed"))
 
 
 def _reset_flow(request: Request, redis: RedisClient, contact: Contact) -> VerificationFlow:

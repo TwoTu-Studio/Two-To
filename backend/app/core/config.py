@@ -28,7 +28,8 @@ class Settings(BaseSettings):
     sms_secret_key: SecretStr = SecretStr("")
     sms_app_id: str = ""
     sms_sign_name: str = ""
-    sms_template_id: str = ""
+    sms_template_id: str = ""  # Retain old .env compatibility; never used for binding.
+    sms_bind_template_id: str = ""
     sms_login_template_id: str = ""
     sms_reset_template_id: str = ""
     sms_reset_notice_template_id: str = ""

@@ -1,6 +1,7 @@
 import hashlib
 import secrets
 from ipaddress import ip_address, ip_network
+from time import time
 
 from pwdlib import PasswordHash
 from pydantic import SecretStr
@@ -35,6 +36,8 @@ def account_data(account: UserAccount) -> SessionAccount:
     return SessionAccount(
         id=account.id,
         username=account.username,
+        email_verified=bool(account.email and account.email_verified_at),
+        phone_verified=bool(account.phone and account.phone_verified_at),
         email=account.email,
         phone=masked,
         credential_version=account.credential_version,
@@ -61,7 +64,10 @@ async def register(db: AsyncSession, data: Registration, flow: VerificationFlow)
         account = await repository.create_account(db, data, digest)
     if account is None:
         raise BusinessError(409, "11019", "这个用户名已被使用，请换一个或直接登录。")
-    return account_data(account)
+    session = account_data(account)
+    # Only this new session can bind the very first contact without repeating the password.
+    session.signup_until = int(time()) + 600
+    return session
 
 
 def contact_verified(account: UserAccount, contact: Contact) -> bool:
@@ -176,7 +182,9 @@ async def read_session(db: AsyncSession, redis: Redis, token: str | None) -> Ses
         # The session authenticates the ID and version. Aliases may change on another device.
         user = await repository.session_user(db, account)
         if user:
-            return account_data(user)
+            current = account_data(user)
+            current.signup_until = account.signup_until
+            return current
     await end_session(redis, token)
     return None
 

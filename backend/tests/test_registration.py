@@ -109,6 +109,7 @@ async def test_smtp_ssl_message():
         smtp.login.assert_called_once_with("sender", "test")
         message = smtp.send_message.call_args.args[0]
         assert message["To"] == "recipient@example.org" and "012345" in message.get_content()
+        assert "绑定" in message["Subject"]
         login = RegistrationDelivery(delivery.settings, purpose="login")
         await login.send("email", "recipient@example.org", "054321")
         message = smtp.send_message.call_args.args[0]
@@ -127,7 +128,7 @@ async def test_tencent_sms_acceptance_and_failure():
             _env_file=None,
             sms_app_id="123",
             sms_sign_name="测试",
-            sms_template_id="456",
+            sms_bind_template_id="456",
             sms_secret_id=SecretStr("test"),
             sms_secret_key=SecretStr("test"),
             sms_daily_limit=5,

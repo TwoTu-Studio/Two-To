@@ -49,7 +49,7 @@ async def serve():
     registration.PREFIX = f"two_to:test:{uuid4().hex}:"
     service.AUTH_PREFIX = registration.PREFIX + "auth:"
     app = create_app(settings)
-    app.state.registration_delivery = TestMailbox()
+    app.state.binding_delivery = TestMailbox()
     app.state.login_delivery = TestMailbox()
     app.state.reset_delivery = TestMailbox()
     app.state.reset_notice = TestMailbox()

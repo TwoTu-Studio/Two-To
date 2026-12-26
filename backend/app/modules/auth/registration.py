@@ -24,7 +24,7 @@ from app.modules.auth.schemas import (
     VerifyCode,
 )
 
-Purpose = Literal["signup", "login", "password", "reset"]
+Purpose = Literal["signup", "bind", "login", "password", "reset"]
 ResolveAccount = Callable[[], Awaitable[SessionAccount | None]]
 PREFIX = "two_to:registration:"
 FLOW_TTL = 1800
@@ -132,6 +132,7 @@ class VerificationFlow:
         token: str | None,
         *,
         purpose: Purpose,
+        session: str = "",
     ):
         self.purpose = purpose
         self.prefix = _namespace(purpose)
@@ -140,7 +141,8 @@ class VerificationFlow:
         self.contact = contact
         self.client = client
         self.token = token or secrets.token_urlsafe(32)
-        self.owner = _digest(self.token)
+        self.session = session
+        self.owner = _digest(self.token + self.session)
         self.key = f"{self.prefix}flow:{self.owner}"
         self.target = _digest(contact.address)
         self.recipient = f"{self.prefix}recipient:{self.target}"
@@ -148,7 +150,7 @@ class VerificationFlow:
     def _code_digest(self, code: str, binding: str) -> str:
         # The raw cookie secret is never persisted in Redis.
         payload = f"{self.target}:{code}"
-        if self.purpose in ("login", "reset"):
+        if self.purpose in ("login", "reset", "bind"):
             payload = f"{self.purpose}:{binding}:{payload}"
         return hmac.digest(self.token.encode(), payload.encode(), "sha256").hex()
 
@@ -201,7 +203,7 @@ class VerificationFlow:
             # Never adopt an unknown caller-supplied cookie as a new flow.
             await self.redis.delete(self.key, self.key + ":verified", self.key + ":puzzle")
             self.token = secrets.token_urlsafe(32)
-            self.owner = _digest(self.token)
+            self.owner = _digest(self.token + self.session)
             self.key = f"{self.prefix}flow:{self.owner}"
         result, answer = await run_in_threadpool(captcha.make_puzzle)
         key = self.key + ":puzzle"
@@ -319,6 +321,6 @@ class VerificationFlow:
         return SentCode(expires_in=ttl if active else 0, resend_after=max(0, delay))
 
 
-async def clear_flow(redis: Redis, token: str, purpose: Purpose) -> None:
-    key = _namespace(purpose) + "flow:" + _digest(token)
+async def clear_flow(redis: Redis, token: str, purpose: Purpose, session: str = "") -> None:
+    key = _namespace(purpose) + "flow:" + _digest(token + session)
     await redis.delete(key, key + ":verified", key + ":puzzle")

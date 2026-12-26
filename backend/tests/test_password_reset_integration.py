@@ -99,7 +99,7 @@ def test_reset_revokes_all_sessions_and_old_codes_without_signing_in(
 ):
     client = account_client
     account = create_user(client, verified_contact, contact)
-    assert set(account) == {"id", "email", "phone", "username"}
+    assert set(account) == {"id", "email", "phone", "username", "emailVerified", "phoneVerified"}
     assert account["username"] is None
     first = client.cookies[SESSION_COOKIE]
     # The previous server stored the public account object without a version field.
@@ -188,7 +188,7 @@ def test_unverified_account_and_revoked_contact_cannot_reset(account_client, ver
     assert post(client, SEND, puzzle(client))["code"] == "11015"
     client.app.state.reset_delivery.send.assert_awaited_once()
     client.app.state.reset_notice.send.assert_not_awaited()
-    assert post(client, "current", {})["data"] == account
+    assert post(client, "current", {})["data"] == {**account, "emailVerified": False}
 
 
 def test_codes_and_grants_require_the_correct_cookie_contact_and_purpose(
@@ -200,7 +200,7 @@ def test_codes_and_grants_require_the_correct_cookie_contact_and_purpose(
     assert post(client, RESET, change())["code"] == "11016"
     body = send(client)
     assert post(client, "login-by-code", body)["code"] == "11007"
-    assert post(client, "login-by-code", body)["code"] == "11007"
+    assert post(client, "bind-contact", body)["code"] == "11003"
     assert post(client, VERIFY, {**PHONE, "code": body["code"]})["code"] == "11007"
     token = client.cookies[RESET_COOKIE]
     client.cookies.clear()

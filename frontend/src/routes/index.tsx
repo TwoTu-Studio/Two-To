@@ -1,5 +1,6 @@
 import { Navigate, Route, Routes, useLocation } from 'react-router'
 import { useSessionChanged } from '@/features/auth/account'
+import { SecurityPage } from '@/pages/SecurityPage'
 import { WelcomePage } from '@/pages/WelcomePage'
 import { MatchPage } from '@/pages/MatchPage'
 import { AuthPage } from '@/pages/AuthPage'
@@ -9,7 +10,15 @@ import { SystemPage } from '@/pages/SystemPage'
 export function AppRoutes() {
   const { pathname } = useLocation()
   const changed = useSessionChanged(
-    ['/login', '/register', '/forgot-password', '/app', '/app/new'].includes(pathname),
+    [
+      '/login',
+      '/register',
+      '/forgot-password',
+      '/app',
+      '/app/new',
+      '/account/bind',
+      '/account/security',
+    ].includes(pathname),
   )
   if (changed)
     return (
@@ -26,6 +35,8 @@ export function AppRoutes() {
       <Route path="/" element={<WelcomePage />} />
       <Route path="/match" element={<MatchPage />} />
       <Route path="/app/new" element={<SpacePage create />} />
+      <Route path="/account/bind" element={<SecurityPage guide />} />
+      <Route path="/account/security" element={<SecurityPage />} />
       <Route path="/login" element={<AuthPage mode="login" />} />
       <Route path="/register" element={<AuthPage mode="register" />} />
       <Route path="/forgot-password" element={<AuthPage mode="reset" />} />

@@ -13,11 +13,11 @@ from tencentcloud.sms.v20210111 import models, sms_client
 from app.common.errors import BusinessError
 from app.core.config import Settings
 
-DeliveryPurpose = Literal["register", "login", "reset", "reset_notice"]
+DeliveryPurpose = Literal["bind", "login", "reset", "reset_notice"]
 
 
 class RegistrationDelivery:
-    def __init__(self, settings: Settings, *, purpose: DeliveryPurpose = "register"):
+    def __init__(self, settings: Settings, *, purpose: DeliveryPurpose = "bind"):
         self.settings = settings
         self.purpose = purpose
 
@@ -29,7 +29,7 @@ class RegistrationDelivery:
             return self.settings.sms_reset_template_id
         if self.purpose == "reset_notice":
             return self.settings.sms_reset_notice_template_id
-        return self.settings.sms_template_id
+        return self.settings.sms_bind_template_id
 
     def require_channel(self, channel: str) -> None:
         s = self.settings
@@ -72,7 +72,7 @@ class RegistrationDelivery:
                 "如非本人操作，请立即重新找回密码，并检查邮箱的安全性。"
             )
         else:
-            action = {"register": "注册", "login": "登录", "reset": "重置密码"}[self.purpose]
+            action = {"bind": "绑定联系方式", "login": "登录", "reset": "重置密码"}[self.purpose]
             message["Subject"] = f"Two-To {action}验证码"
             message.set_content(
                 f"你的 Two-To {action}验证码为 {value}，5 分钟内有效。请勿转告他人。\n"

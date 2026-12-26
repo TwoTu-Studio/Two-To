@@ -143,7 +143,10 @@ def test_unknown_or_unverified_cannot_receive_a_login_code(account_client, verif
         )
         is None
     )
-    assert client.post(AUTH + "login", json={**EMAIL, "password": PASSWORD}).json()["data"] == user
+    assert client.post(AUTH + "login", json={**EMAIL, "password": PASSWORD}).json()["data"] == {
+        **user,
+        "emailVerified": False,
+    }
 
 
 def test_verification_must_still_be_valid_when_redeeming_code(account_client, verified_contact):

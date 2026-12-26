@@ -198,7 +198,19 @@ class VerifyCode(Contact):
         return value
 
 
+class BindContact(VerifyCode):
+    current_password: SecretStr | None = Field(default=None, min_length=8, max_length=128)
+
+
+class BindingStatus(ApiModel):
+    stage: Literal["start", "sent", "completed"]
+    expires_in: int = 0
+    resend_after: int = 0
+
+
 class AccountData(ApiModel):
+    email_verified: bool = False
+    phone_verified: bool = False
     id: int
     username: str | None = None
     email: str | None = None
@@ -209,6 +221,7 @@ class SessionAccount(AccountData):
     """Stored in Redis only. Public account responses omit the internal version."""
 
     credential_version: UUID | None = None
+    signup_until: int = 0
 
     @property
     def binding(self) -> str:

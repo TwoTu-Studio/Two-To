@@ -94,7 +94,7 @@ export function RegistrationForm({ goToLogin }: { goToLogin: (message: string) =
     <>
       <form className="auth-form" noValidate onSubmit={submit} ref={form}>
         <h1>创建账号</h1>
-        <p className="subtitle">先设置用户名和密码，注册后可选择绑定手机或邮箱。</p>
+        <p className="subtitle">注册后可选择绑定手机号或邮箱。</p>
         <fieldset disabled={busy} onChange={() => setError(null)}>
           <div>
             <label htmlFor="username">用户名</label>
@@ -115,7 +115,7 @@ export function RegistrationForm({ goToLogin }: { goToLogin: (message: string) =
               />
             </div>
             <p id="username-help" className="username-hint">
-              可用英文字母、数字和下划线。忽略大小写，设置后不可修改。
+              可含数字和下划线，忽略大小写。设置后不可修改。
             </p>
           </div>
           <PasswordField register />

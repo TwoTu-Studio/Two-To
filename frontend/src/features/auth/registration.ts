@@ -7,7 +7,7 @@ import type { ContactBody } from './contact'
 
 type Schema = components['schemas']
 export type Puzzle = Schema['CaptchaData']
-export type Stage = Schema['ResetStatus']
+export type Stage = Schema['ResetStatus'] | Schema['BindingStatus']
 
 const options = { gcTime: 0, retry: false, networkMode: 'always' } as const
 
@@ -24,12 +24,13 @@ export function useSignupPuzzle() {
   })
 }
 
-export function useVerificationRequests() {
+export function useVerificationRequests(mode: 'bind' | 'reset') {
+  const binding = mode === 'bind'
   const captcha = useMutation({
     ...options,
     mutationFn: (body: ContactBody) =>
       unwrap(
-        api.POST('/api/v1/auth/reset-password-captcha', {
+        api.POST(binding ? '/api/v1/auth/binding-captcha' : '/api/v1/auth/reset-password-captcha', {
           body,
           signal: AbortSignal.timeout(12000),
         }),
@@ -39,27 +40,33 @@ export function useVerificationRequests() {
     ...options,
     mutationFn: (body: Schema['SendCode']) =>
       unwrap(
-        api.POST('/api/v1/auth/send-reset-password-code', {
-          body,
-          signal: AbortSignal.timeout(30000),
-        }),
+        api.POST(
+          binding ? '/api/v1/auth/send-binding-code' : '/api/v1/auth/send-reset-password-code',
+          {
+            body,
+            signal: AbortSignal.timeout(30000),
+          },
+        ),
       ),
   })
   const verify = useMutation({
     ...options,
-    mutationFn: (body: Schema['VerifyCode']) =>
+    mutationFn: (body: Schema['BindContact']) =>
       unwrap(
-        api.POST('/api/v1/auth/verify-reset-password-code', {
-          body,
-          signal: AbortSignal.timeout(12000),
-        }),
+        api.POST(
+          binding ? '/api/v1/auth/bind-contact' : '/api/v1/auth/verify-reset-password-code',
+          {
+            body,
+            signal: AbortSignal.timeout(12000),
+          },
+        ),
       ),
   })
   const status = useMutation({
     ...options,
     mutationFn: (body: ContactBody) =>
       unwrap(
-        api.POST('/api/v1/auth/reset-password-status', {
+        api.POST(binding ? '/api/v1/auth/binding-status' : '/api/v1/auth/reset-password-status', {
           body,
           signal: AbortSignal.timeout(12000),
         }),

@@ -17,7 +17,10 @@ export function AuthPage({ mode }: { mode: AuthPageMode }) {
   const [skipped, setSkipped] = useState(false)
   const chooseName = viewer.data?.username === null && mode === 'login' && !skipped
   if (viewer.data && !chooseName) {
-    if (mode === 'register') return <Navigate to={after} replace />
+    if (mode === 'register') {
+      const guide = viewer.data.username && !viewer.data.email && !viewer.data.phone
+      return <Navigate to={guide ? '/account/bind' + suffix : after} replace />
+    }
     const intent = suffix && search.get('breed')
     return <Navigate to="/" replace state={intent ? { owner: viewer.data.id, intent } : null} />
   }

@@ -14,36 +14,38 @@ import type { AuthPageMode } from './account'
 
 type ContactProps = {
   contact: Contact
-  mode: AuthPageMode
+  mode: AuthPageMode | 'bind'
   change: (contact: Contact) => void
 }
 
 export function ContactFields({ contact, mode, change }: ContactProps) {
   const phone = contact.channel === 'phone'
-  const action = { register: '注册', login: '登录', reset: '找回' }[mode]
+  const action = { register: '注册', login: '登录', reset: '找回', bind: '绑定' }[mode]
   return (
     <>
-      <div className="auth-channels" role="group" aria-label={action + '方式'}>
-        {(['email', 'phone'] as const).map((channel) => {
-          const isEmail = channel === 'email'
-          const Icon = isEmail ? Mail : Smartphone
-          const current = contact.channel === channel
-          return (
-            <button
-              key={channel}
-              type="button"
-              aria-pressed={current}
-              onClick={() => {
-                if (!current) change({ channel, value: '' })
-              }}
-            >
-              <Icon size={17} aria-hidden />
-              {isEmail ? '邮箱' : '手机号'}
-              {action}
-            </button>
-          )
-        })}
-      </div>
+      {mode !== 'bind' && (
+        <div className="auth-channels" role="group" aria-label={action + '方式'}>
+          {(['email', 'phone'] as const).map((channel) => {
+            const isEmail = channel === 'email'
+            const Icon = isEmail ? Mail : Smartphone
+            const current = contact.channel === channel
+            return (
+              <button
+                key={channel}
+                type="button"
+                aria-pressed={current}
+                onClick={() => {
+                  if (!current) change({ channel, value: '' })
+                }}
+              >
+                <Icon size={17} aria-hidden />
+                {isEmail ? '邮箱' : '手机号'}
+                {action}
+              </button>
+            )
+          })}
+        </div>
+      )}
       <div>
         <label htmlFor="contact">{phone ? '手机号码' : '邮箱地址'}</label>
         <div className="field with-icon">
@@ -127,15 +129,17 @@ export function PasswordField({
   confirm = false,
   register = false,
   reset = false,
+  current = false,
   action,
 }: {
   action?: ReactNode
   confirm?: boolean
   register?: boolean
   reset?: boolean
+  current?: boolean
 }) {
   const [visible, setVisible] = useState(false)
-  const label = (confirm ? '确认' : '') + (reset ? '新密码' : '密码')
+  const label = current ? '当前密码' : (confirm ? '确认' : '') + (reset ? '新密码' : '密码')
   const newPassword = register || reset
   const id = confirm ? 'confirm' : 'password'
   return (
@@ -160,7 +164,9 @@ export function PasswordField({
                 : '请再次输入密码'
               : newPassword
                 ? '设置 15 至 128 个字符的密码'
-                : '请输入密码'
+                : current
+                  ? '请输入当前登录密码'
+                  : '请输入密码'
           }
         />
         <button

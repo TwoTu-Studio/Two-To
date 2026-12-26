@@ -39,7 +39,7 @@ def account_client(storage_settings, monkeypatch):
     storage_settings.agreement_version = "test-v1"
     app = create_app(storage_settings)
     # Capture puzzle solutions and provider messages only inside the test harness.
-    app.state.registration_delivery = Mock(spec=RegistrationDelivery)
+    app.state.binding_delivery = Mock(spec=RegistrationDelivery)
     app.state.login_delivery = Mock(spec=RegistrationDelivery)
     app.state.reset_delivery = Mock(spec=RegistrationDelivery)
     app.state.reset_notice = Mock(spec=RegistrationDelivery)
