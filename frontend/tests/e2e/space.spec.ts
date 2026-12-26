@@ -30,6 +30,48 @@ test('visitors can try the diary without writing to an account', async ({ page }
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
 })
 
+test('signed-out profile creation leads to login with only a known breed', async ({ page }) => {
+  await page.route('/api/v1/auth/current', (r) => reply(r, null))
+  await page.goto('/app/new?breed=unknown&next=https://example.org')
+  await expect(page).toHaveURL('/login?next=profile')
+
+  await page.goto('/app/new?breed=ragdoll')
+  await expect(page).toHaveURL('/login?next=profile&breed=ragdoll')
+  await expect(page.getByRole('heading', { name: '欢迎回来' })).toBeVisible()
+  await expect(page.getByRole('link', { name: '立即注册' })).toHaveAttribute(
+    'href',
+    '/register?next=profile&breed=ragdoll',
+  )
+})
+
+test('expired session during profile creation requires login and returns to home', async ({
+  page,
+}) => {
+  const viewer = { id: 7, email: 'demo@example.org' }
+  let signedIn = true
+  await page.route('/api/v1/auth/current', (r) => reply(r, signedIn ? viewer : null))
+  await page.route('/api/v1/pet/detail', (r) => reply(r, null))
+  await page.route('/api/v1/pet/create', (r) => {
+    signedIn = false
+    return reply(r, null, 401, '11003', '登录已过期')
+  })
+  await page.route('/api/v1/auth/login', (r) => {
+    signedIn = true
+    return reply(r, viewer)
+  })
+
+  await page.goto('/app/new?breed=ragdoll')
+  await page.getByLabel('它叫什么名字？').fill('汤圆')
+  await page.getByRole('button', { name: '创建档案' }).click()
+  await expect(page).toHaveURL('/login?next=profile&breed=ragdoll')
+  await page.getByLabel('邮箱地址').fill(viewer.email)
+  await page.getByLabel('密码', { exact: true }).fill('Test long pass 123')
+  await page.getByRole('button', { name: '登录', exact: true }).click()
+  await expect(page).toHaveURL('/')
+  await page.getByRole('link', { name: /我已经养宠/ }).click()
+  await expect(page.getByLabel('品种')).toHaveValue('布偶猫')
+})
+
 test('register, create a pet, retry saving a note and sign out', async ({ page }) => {
   const email = 'demo@example.org'
   const password = 'Test long pass 123'

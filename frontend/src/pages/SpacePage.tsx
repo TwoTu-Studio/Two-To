@@ -5,7 +5,7 @@ import { Feedback } from '@/components/Feedback'
 import { useAccount, useLogout } from '@/features/auth/account'
 import { JourneyChoices } from '@/features/matching/JourneyChoices'
 import { findBreed } from '@/features/matching/breeds'
-import { profilePath } from '@/features/matching/paths'
+import { profileAuthSuffix } from '@/features/matching/paths'
 import { samplePet } from '@/features/growth/sample'
 import { PetForm } from '@/features/pet/PetForm'
 import { PetSpace } from '@/features/pet/PetSpace'
@@ -48,17 +48,13 @@ export function SpacePage({ demo = false, create = false }: { demo?: boolean; cr
           </Link>
         </main>
       )
-    if (!account.data)
-      return (
-        <Navigate
-          to={
-            create && !logout.isPending && !logout.isSuccess
-              ? profilePath(false, findBreed(search.get('breed')))
-              : '/login'
-          }
-          replace
-        />
-      )
+    if (!account.data) {
+      const suffix =
+        create && !logout.isPending && !logout.isSuccess
+          ? profileAuthSuffix(findBreed(search.get('breed')))
+          : ''
+      return <Navigate to={'/login' + suffix} replace />
+    }
   }
   return (
     <>
