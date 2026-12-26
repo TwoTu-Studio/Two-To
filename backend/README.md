@@ -27,19 +27,20 @@ uv run --locked pytest -q
 
 ## 注册与登录投递配置
 
-在 `.env` 按需填写[配置模板](.env.example)并重启后端。两种方式独立启用，未配置的渠道直接返回 `11010`。密码登录独立于投递渠道。认证流程、请求示例和恢复规则见[注册与登录接口联调](../docs/development/注册接口与联调.md)。
+在 `.env` 按需填写[配置模板](.env.example)并重启后端。两种方式独立启用，未配置的渠道直接返回 `11010`。密码登录独立于投递渠道。认证流程、请求示例和恢复规则见[注册与登录接口联调](../docs/development/注册接口与联调.md)及[找回密码](../docs/development/注册接口与联调.md#找回密码)。
 
 | 渠道 | 必要设置 |
 | --- | --- |
-| 邮件 | `TWO_TO_SMTP_HOST`、`TWO_TO_SMTP_PORT`（默认 465，隐式 TLS）、`TWO_TO_SMTP_USER`、`TWO_TO_SMTP_PASSWORD` 和 `TWO_TO_SMTP_FROM`。密码使用服务商提供的 SMTP 凭据，注册和登录共用此配置，邮件主题和正文区分用途 |
-| 中国大陆短信 | `TWO_TO_SMS_SECRET_ID`、`TWO_TO_SMS_SECRET_KEY`、`TWO_TO_SMS_APP_ID`、`TWO_TO_SMS_SIGN_NAME`。注册模板为 `TWO_TO_SMS_TEMPLATE_ID`，登录模板为 `TWO_TO_SMS_LOGIN_TEMPLATE_ID`，按用途独立启用。使用[腾讯云短信接口](https://cloud.tencent.com/document/product/382/55981)，签名和模板需已审核。模板只含一个六位验证码变量，有效期文案为 5 分钟 |
+| 邮件 | `TWO_TO_SMTP_HOST`、`TWO_TO_SMTP_PORT`（默认 465，隐式 TLS）、`TWO_TO_SMTP_USER`、`TWO_TO_SMTP_PASSWORD` 和 `TWO_TO_SMTP_FROM`。密码使用服务商提供的 SMTP 凭据，注册、登录、找回密码与密码重置安全通知共用此配置，邮件主题和正文区分用途 |
+| 中国大陆短信 | `TWO_TO_SMS_SECRET_ID`、`TWO_TO_SMS_SECRET_KEY`、`TWO_TO_SMS_APP_ID`、`TWO_TO_SMS_SIGN_NAME`。注册模板为 `TWO_TO_SMS_TEMPLATE_ID`，登录模板为 `TWO_TO_SMS_LOGIN_TEMPLATE_ID`，找回密码模板为 `TWO_TO_SMS_RESET_TEMPLATE_ID`，按用途独立启用。使用[腾讯云短信接口](https://cloud.tencent.com/document/product/382/55981)，签名和模板需已审核。模板只含一个六位验证码变量，有效期文案为 5 分钟 |
+| 密码重置短信通知 | 复用短信渠道凭据、签名及配额，单独设置 `TWO_TO_SMS_RESET_NOTICE_TEMPLATE_ID`。使用已审核的安全通知模板，唯一参数为北京时间 `YYYY-MM-DD HH:mm`。文案需说明密码已重置、所有设备需重新登录，提醒非本人操作时立即找回密码并检查手机号安全 |
 
-`TWO_TO_SMS_DAILY_LIMIT` 默认为 0，启用前设置可接受的正整数条数。邮件对应 `TWO_TO_EMAIL_DAILY_LIMIT`，默认 1000。注册和登录共享渠道、接收方和 IP 的额度。渠道按 24 小时窗口计数，拼图通过且额度预占成功时计入，包含未注册账号的登录发码申请。另在服务商设置支出告警。协议和隐私政策共用发布版本 `TWO_TO_AGREEMENT_VERSION`，默认 `v1`，更新文案时同步更新版本。
+`TWO_TO_SMS_DAILY_LIMIT` 默认为 0，启用前设置可接受的正整数条数。邮件对应 `TWO_TO_EMAIL_DAILY_LIMIT`，默认 1000。注册、登录和找回密码共享渠道、接收方和 IP 的发码额度。渠道按 24 小时窗口计数，拼图通过且额度预占成功时计入，包含未注册账号的登录发码申请。密码重置成功后，通过本次找回渠道发送一条安全通知，计入渠道总量。通知投递失败时只记录告警，已更新的密码继续生效。另在服务商设置支出告警。协议和隐私政策共用发布版本 `TWO_TO_AGREEMENT_VERSION`，默认 `v1`，更新文案时同步更新版本。
 
-本机集成测试通过测试夹具接收验证码，模拟邮件与短信投递，在 Redis 测试库和数据库事务中执行完整请求。生产接口不会返回验证码、拼图答案或开发万能码。准备测试库后可单独运行注册和登录测试。
+本机集成测试通过测试夹具接收验证码，模拟邮件与短信投递，在 Redis 测试库和数据库事务中执行完整请求。生产接口不会返回验证码、拼图答案或开发万能码。准备测试库后可单独运行注册、登录和找回密码测试。
 
 ```sh
-TWO_TO_RUN_INTEGRATION=1 uv run --locked pytest -q -W error tests/test_registration.py tests/test_registration_integration.py tests/test_login_integration.py
+TWO_TO_RUN_INTEGRATION=1 uv run --locked pytest -q -W error tests/test_registration.py tests/test_registration_integration.py tests/test_login_integration.py tests/test_password_reset.py tests/test_password_reset_integration.py
 ```
 
 ## 本机数据服务
@@ -78,7 +79,9 @@ uv run --locked alembic current
 uv run --locked alembic check
 ```
 
-基线 `0001` 只记录迁移版本。`0002` 创建 `user_account`、`pet_profile` 和 `diary_entry` 三张表。迁移 `0003` 为 `pet_profile` 添加可空的 `breed` 字段，旧档案的品种保留为空。迁移 `0004` 支持仅有手机号的账号，记录验证时间及协议确认，旧邮箱账号的验证时间保持为空。存在手机号账号时禁止直接回退至 `0003`。新增 ORM 模型时继承 `app.db.base.Base`，并在 `migrations/env.py` 导入对应模型模块。执行 `uv run --locked alembic revision --autogenerate -m "变更说明"`，检查升级和回退逻辑后再执行迁移。应用启动不会自动修改表结构。
+基线 `0001` 只记录迁移版本。`0002` 创建 `user_account`、`pet_profile` 和 `diary_entry` 三张表。迁移 `0003` 为 `pet_profile` 添加可空的 `breed` 字段，旧档案的品种保留为空。迁移 `0004` 支持仅有手机号的账号，记录验证时间及协议确认，旧邮箱账号的验证时间保持为空。存在手机号账号时禁止直接回退至 `0003`。迁移 `0005` 在 `user_account` 增加可空的 `credential_version`。首次重置前兼容旧登录会话，成功重置时原子更新密码哈希与凭据版本。上线前先升级表结构，所有 API 实例都应支持版本校验后再开放重置入口。已有重置记录时迁移脚本会拒绝直接回退，以免旧会话恢复有效。
+
+新增 ORM 模型时继承 `app.db.base.Base`，并在 `migrations/env.py` 导入对应模型模块。执行 `uv run --locked alembic revision --autogenerate -m "变更说明"`，检查升级和回退逻辑后再执行迁移。应用启动不会自动修改表结构。
 
 ### 开发与测试
 
@@ -119,7 +122,7 @@ backend/
 
 ## 模块内分工
 
-`app/modules/auth/` 管理邮箱和中国大陆手机号账号、注册与登录验证、会话，`pet/` 管理归属当前账号的档案，`growth/` 负责日记和往年同日查询。
+`app/modules/auth/` 管理邮箱和中国大陆手机号账号、注册、登录、找回密码及会话，`pet/` 管理归属当前账号的档案，`growth/` 负责日记和往年同日查询。
 
 | 文件 | 职责 |
 | --- | --- |
