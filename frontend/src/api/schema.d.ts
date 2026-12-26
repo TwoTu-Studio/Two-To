@@ -180,6 +180,23 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/api/v1/auth/set-username': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** 历史账号首次设置用户名 */
+    post: operations['setUsername']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/api/v1/auth/reset-password-captcha': {
     parameters: {
       query?: never
@@ -633,6 +650,8 @@ export interface components {
        * @description 中国大陆手机号，可带 +86
        */
       phone?: string | null
+      /** Username */
+      username?: string | null
       /**
        * Purpose
        * @default code
@@ -675,6 +694,8 @@ export interface components {
        * @description 中国大陆手机号，可带 +86
        */
       phone?: string | null
+      /** Username */
+      username?: string | null
       /**
        * Password
        * Format: password
@@ -787,6 +808,16 @@ export interface components {
       expiresIn: number
       /** Resendafter */
       resendAfter: number
+    }
+    /** SetUsername */
+    SetUsername: {
+      /** Username */
+      username: string
+      /**
+       * Password
+       * Format: password
+       */
+      password: string
     }
     /** UsernameInput */
     UsernameInput: {
@@ -1360,6 +1391,93 @@ export interface operations {
       }
       /** @description Internal Server Error */
       500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiResponse_NoneType_']
+        }
+      }
+    }
+  }
+  setUsername: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['SetUsername']
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiResponse_AccountData_']
+        }
+      }
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiResponse_NoneType_']
+        }
+      }
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiResponse_NoneType_']
+        }
+      }
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiResponse_NoneType_']
+        }
+      }
+      /** @description Unprocessable Content */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiResponse_NoneType_']
+        }
+      }
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiResponse_NoneType_']
+        }
+      }
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiResponse_NoneType_']
+        }
+      }
+      /** @description Service Unavailable */
+      503: {
         headers: {
           [name: string]: unknown
         }

@@ -5,7 +5,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.auth.models import UserAccount
-from app.modules.auth.schemas import Contact, Registration
+from app.modules.auth.schemas import Contact, Registration, SessionAccount
 
 
 async def create_account(
@@ -31,11 +31,19 @@ async def by_contact(db: AsyncSession, contact: Contact) -> UserAccount | None:
     return await db.scalar(select(UserAccount).where(match))
 
 
-async def has_version(db: AsyncSession, account_id: int, version: UUID | None) -> bool:
-    query = select(UserAccount.id).where(
-        UserAccount.id == account_id, UserAccount.credential_version == version
+async def by_username(db: AsyncSession, username: str) -> UserAccount | None:
+    return await db.scalar(select(UserAccount).filter_by(username=username))
+
+
+async def session_user(
+    db: AsyncSession, session: SessionAccount, *, lock: bool = False
+) -> UserAccount | None:
+    query = select(UserAccount).filter_by(
+        id=session.id, credential_version=session.credential_version
     )
-    return await db.scalar(query) is not None
+    if lock:
+        query = query.with_for_update().execution_options(populate_existing=True)
+    return await db.scalar(query)
 
 
 async def replace_password(

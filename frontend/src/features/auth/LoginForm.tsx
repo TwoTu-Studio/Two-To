@@ -1,11 +1,20 @@
 import { useEffect, useEffectEvent, useRef, useState, type FormEvent } from 'react'
-import { ArrowLeftRight } from 'lucide-react'
+import { ArrowLeftRight, UserRound } from 'lucide-react'
 import { Link } from 'react-router'
 import { ApiError } from '@/api/request'
 import { Feedback } from '@/components/Feedback'
 import { useAuthenticate, useConfirmSession } from './account'
 import { CodeField, ContactFields, PasswordField, Submit } from './AuthFields'
-import { contactBody, pendingContact, remember, validateContact, type Contact } from './contact'
+import {
+  loginContact,
+  usernameFeedback,
+  emptyContact,
+  contactBody,
+  pendingContact,
+  remember,
+  validateContact,
+  type Contact,
+} from './contact'
 import { useLoginRequests, type Answer, type CodeStatus, type LoginMethod } from './login'
 import { PuzzleDialog } from './PuzzleDialog'
 import { remaining, useClock, type Puzzle } from './registration'
@@ -27,6 +36,7 @@ export function LoginForm({ contact, change, notice, suffix }: Props) {
   const login = useAuthenticate('login')
   const confirmSession = useConfirmSession()
   const { captcha, send, status } = useLoginRequests()
+  const [identifier, setIdentifier] = useState(contact.value)
   const [method, setMethod] = useState<LoginMethod>(() =>
     pendingContact('login') ? 'code' : 'password',
   )
@@ -44,7 +54,10 @@ export function LoginForm({ contact, change, notice, suffix }: Props) {
   const sent = timing.expiresAt > now
   const busy =
     captcha.isPending || send.isPending || status.isPending || login.isPending || confirming
+  const target = byCode ? contact : loginContact(identifier)
   const body = contactBody(contact)
+  const loginBody = target ? contactBody(target) : { username: identifier.trim() }
+  const inputError = target ? validateContact(target) : usernameFeedback(identifier)
 
   function reset() {
     remember(null, 'login')
@@ -105,14 +118,14 @@ export function LoginForm({ contact, change, notice, suffix }: Props) {
   }, [timing.expiresAt, busy, puzzle])
 
   async function openPuzzle(previous?: ApiError) {
-    const invalid = validateContact(contact)
+    const invalid = inputError
     if (invalid) return setError(new ApiError(invalid))
     if (byCode && countdown) return
     if (!puzzle && document.activeElement instanceof HTMLElement)
       opener.current = document.activeElement
     setError(previous ?? null)
     try {
-      setPuzzle(await captcha.mutateAsync({ ...body, purpose: method }))
+      setPuzzle(await captcha.mutateAsync({ ...loginBody, purpose: method }))
     } catch (reason) {
       const issue = failure(reason)
       setPuzzle(null)
@@ -142,7 +155,7 @@ export function LoginForm({ contact, change, notice, suffix }: Props) {
 
   async function signIn(answer?: Answer) {
     if (busy || !form.current) return
-    const invalid = validateContact(contact)
+    const invalid = inputError
     if (invalid) return setError(new ApiError(invalid))
     const password = String(new FormData(form.current).get('password') ?? '')
     if (byCode) {
@@ -154,7 +167,9 @@ export function LoginForm({ contact, change, notice, suffix }: Props) {
     }
     setError(null)
     try {
-      await login.mutateAsync(byCode ? { ...body, code } : { ...body, password, captcha: answer })
+      await login.mutateAsync(
+        byCode ? { ...body, code } : { ...loginBody, password, captcha: answer },
+      )
     } catch (reason) {
       const issue = failure(reason)
       if (!byCode && (issue.code === '11013' || issue.code === '11005')) {
@@ -192,6 +207,7 @@ export function LoginForm({ contact, change, notice, suffix }: Props) {
         setCode('')
         setError(null)
         remember(!byCode && (sent || countdown) ? contact : null, 'login')
+        if (byCode && contact.value) setIdentifier(contact.value)
         change(contact)
         setMethod(byCode ? 'password' : 'code')
       }}
@@ -212,17 +228,43 @@ export function LoginForm({ contact, change, notice, suffix }: Props) {
       >
         <h1>欢迎回来</h1>
         <p className="subtitle" role={notice ? 'status' : undefined}>
-          {notice || '登录 Two-To，继续你们的故事。'}
+          {notice || '使用用户名、手机号或邮箱登录 Two-To。'}
         </p>
         <fieldset disabled={busy}>
-          <ContactFields
-            contact={contact}
-            mode="login"
-            change={(value) => {
-              reset()
-              change(value)
-            }}
-          />
+          {byCode ? (
+            <ContactFields
+              contact={contact}
+              mode="login"
+              change={(value) => {
+                reset()
+                change(value)
+              }}
+            />
+          ) : (
+            <div>
+              <label htmlFor="identifier">登录账号</label>
+              <div className="field with-icon">
+                <UserRound size={18} aria-hidden />
+                <input
+                  id="identifier"
+                  name="identifier"
+                  value={identifier}
+                  onChange={(e) => {
+                    const value = e.target.value
+                    reset()
+                    setIdentifier(value)
+                    change(loginContact(value) ?? emptyContact)
+                  }}
+                  placeholder="用户名 / 手机号 / 邮箱"
+                  maxLength={254}
+                  required
+                  autoComplete="username"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                />
+              </div>
+            </div>
+          )}
           {byCode ? (
             <CodeField
               ref={codeField}
@@ -235,7 +277,7 @@ export function LoginForm({ contact, change, notice, suffix }: Props) {
               action={switchMethod}
             />
           ) : (
-            <PasswordField key={contact.channel} action={switchMethod} />
+            <PasswordField action={switchMethod} />
           )}
         </fieldset>
         {!byCode && (
@@ -255,7 +297,7 @@ export function LoginForm({ contact, change, notice, suffix }: Props) {
         )}
         {byCode && sent && !error && (
           <p role="status" className="login-hint">
-            如该{contact.channel === 'phone' ? '手机号' : '邮箱'}已注册并验证，请查收登录验证码。
+            如该{contact.channel === 'phone' ? '手机号' : '邮箱'}已绑定并验证，请查收登录验证码。
           </p>
         )}
         {!puzzle && error && <Feedback error={error} />}

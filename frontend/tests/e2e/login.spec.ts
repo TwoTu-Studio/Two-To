@@ -18,7 +18,7 @@ function button(page: Page, name: string) {
 
 async function requestEmailCode(page: Page) {
   await page.goto('/login')
-  await page.getByLabel('邮箱地址').fill(email)
+  await page.getByLabel('登录账号').fill(email)
   await button(page, '验证码登录').click()
   await button(page, '获取验证码').click()
   await confirmPuzzle(page)
@@ -45,7 +45,7 @@ test('switching methods keeps the contact and clears secrets, then SMS login goe
       : respond(r, null, 400, '11006', '验证码不正确，请重新输入。')
   })
   await page.goto('/login?next=profile&breed=ragdoll')
-  await page.getByLabel('邮箱地址').fill(email)
+  await page.getByLabel('登录账号').fill(email)
   const secret = page.getByLabel('密码', { exact: true })
   await secret.fill(password)
   await button(page, '验证码登录').click()
@@ -172,7 +172,7 @@ test('password challenges can be dismissed and retried without sending any codes
       : respond(r, account)
   })
   await page.goto('/login')
-  await page.getByLabel('邮箱地址').fill(email)
+  await page.getByLabel('登录账号').fill(email)
   const secret = page.getByLabel('密码', { exact: true })
   await secret.fill(password)
   await button(page, '登录').click()
@@ -215,14 +215,63 @@ test('an unavailable login channel leaves the password option usable', async ({ 
   )
   await page.route(auth + 'login', (r) => respond(r, account))
   await page.goto('/login')
-  await page.getByLabel('邮箱地址').fill(email)
+  await page.getByLabel('登录账号').fill(email)
   await button(page, '验证码登录').click()
   await button(page, '获取验证码').click()
   await expect(page.getByRole('alert')).toContainText('渠道暂不可用')
   await expect(page.getByRole('alert')).toContainText('registration-log')
   await button(page, '密码登录').click()
-  await expect(page.getByLabel('邮箱地址')).toHaveValue(email)
+  await expect(page.getByLabel('登录账号')).toHaveValue(email)
   await page.getByLabel('密码', { exact: true }).fill(password)
   await button(page, '登录').click()
   await expect(page).toHaveURL('/')
 })
+
+test('password accepts username or phone and keeps OTP separate', async ({ page }) => {
+  let calls = 0
+  await page.route(auth + 'login', (r) => {
+    const data = r.request().postDataJSON()
+    if (++calls === 1) {
+      expect(data).toEqual({ username: 'River_01', password })
+      return respond(r, null, 401, '11001', '账号或密码有误')
+    }
+    expect(data).toEqual({ phone: '+8613800138000', password })
+    return respond(r, { ...account, username: 'river_01' })
+  })
+  await page.goto('/login')
+  const input = page.getByLabel('登录账号')
+  await input.fill('River_01')
+  await button(page, '验证码登录').click()
+  await expect(page.getByLabel('邮箱地址')).toHaveValue('')
+  await button(page, '密码登录').click()
+  await expect(input).toHaveValue('River_01')
+  await page.getByLabel('密码', { exact: true }).fill(password)
+  await button(page, '登录').click()
+  await expect(page.getByRole('alert')).toContainText('有误')
+  await input.fill('+86 138-0013-8000')
+  await button(page, '登录').click()
+  await expect(page).toHaveURL('/')
+})
+for (const skip of [true, false]) {
+  test('legacy account can ' + (skip ? 'skip' : 'choose') + ' a username', async ({ page }) => {
+    await page.route(auth + 'login', (r) => respond(r, { ...account, username: null }))
+    await page.route(auth + 'set-username', (r) => {
+      expect(r.request().postDataJSON()).toEqual({ username: 'river_12', password })
+      return respond(r, { ...account, username: 'river_12' })
+    })
+    await page.goto('/login')
+    await page.getByLabel('登录账号').fill(email)
+    const field = page.getByLabel('密码', { exact: true })
+    await field.fill(password)
+    await button(page, '登录').click()
+    await expect(page.getByRole('heading', { name: '设置用户名' })).toBeVisible()
+    await expect(field).toHaveValue('')
+    if (skip) await button(page, '暂时跳过').click()
+    else {
+      await page.getByLabel('用户名').fill('river_12')
+      await field.fill(password)
+      await button(page, '确认设置').click()
+    }
+    await expect(page).toHaveURL('/')
+  })
+}

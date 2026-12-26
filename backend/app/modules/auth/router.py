@@ -8,7 +8,7 @@ from app.common.errors import BusinessError
 from app.common.responses import ApiResponse, success
 from app.db.session import Database
 from app.modules.auth import password_reset, service
-from app.modules.auth.dependencies import SESSION_COOKIE, RedisClient, current_account
+from app.modules.auth.dependencies import SESSION_COOKIE, RedisClient, Viewer, current_account
 from app.modules.auth.registration import (
     FLOW_TTL,
     VerificationFlow,
@@ -28,6 +28,7 @@ from app.modules.auth.schemas import (
     SendCode,
     SentCode,
     SessionAccount,
+    SetUsername,
     UsernameInput,
     VerifyCode,
 )
@@ -179,7 +180,10 @@ async def _finish_login(
     await _clear_login(request, response, redis)
     await service.record_login(challenge)
     await _issue_cookie(request, response, redis, account)
-    request.state.logger.info("登录成功 channel=%s", challenge.contact.channel)
+    request.state.logger.info(
+        "登录成功 channel=%s",
+        "username" if getattr(challenge.contact, "username", None) else challenge.contact.channel,
+    )
     return success(request, account, "登录成功")
 
 
@@ -267,6 +271,27 @@ async def login(
     challenge = _login_flow(request, redis, credentials, "password")
     account = await service.login(db, credentials, challenge)
     return await _finish_login(request, response, redis, account, challenge)
+
+
+@router.post(
+    "/set-username",
+    operation_id="setUsername",
+    summary="历史账号首次设置用户名",
+    dependencies=[Depends(_limit)],
+    responses={
+        **registration_errors,
+        401: {"model": ApiResponse[None]},
+        409: {"model": ApiResponse[None]},
+    },
+)
+async def set_username(
+    data: SetUsername,
+    request: Request,
+    viewer: Viewer,
+    db: Database,
+) -> ApiResponse[AccountData]:
+    account = await service.set_username(db, viewer, data)
+    return success(request, account)
 
 
 def _reset_flow(request: Request, redis: RedisClient, contact: Contact) -> VerificationFlow:

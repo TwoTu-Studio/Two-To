@@ -19,7 +19,7 @@ test('public pages render without a backend', () => {
   expect(login).toContain('欢迎回来')
   expect(login).toContain('current-password')
   expect(login).toContain('验证码登录')
-  expect(login).toContain('手机号登录')
+  expect(login).toContain('用户名 / 手机号 / 邮箱')
   expect(login).toContain('/register')
   expect(login).toContain('/forgot-password')
   const reset = render('/forgot-password')

@@ -105,3 +105,18 @@ export function useLogout() {
     },
   })
 }
+
+export function useSetUsername() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (body: components['schemas']['SetUsername']) =>
+      unwrap(api.POST('/api/v1/auth/set-username', { body, signal: AbortSignal.timeout(20000) })),
+    retry: false,
+    gcTime: 0,
+    networkMode: 'always',
+    onSuccess: async (data) => {
+      await client.cancelQueries({ queryKey: accountKey })
+      client.setQueryData(accountKey, data)
+    },
+  })
+}

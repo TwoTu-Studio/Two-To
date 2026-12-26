@@ -15,6 +15,12 @@ from pydantic import (
 
 from app.common.responses import ApiModel
 
+Username = Annotated[
+    str,
+    Field(min_length=3, max_length=32, pattern="^[a-zA-Z][a-zA-Z0-9_]{2,31}$"),
+    AfterValidator(str.lower),
+]
+
 
 class Contact(ApiModel):
     """Exactly one contact. All operations use the same canonical representation."""
@@ -55,7 +61,23 @@ class Contact(ApiModel):
         return "sms" if self.phone else "email"
 
 
-class Credentials(Contact):
+class LoginIdentity(Contact):
+    username: Username | None = None
+
+    @model_validator(mode="after")
+    def one_contact(self) -> Self:
+        if self.username is None:
+            return super().one_contact()
+        if self.email or self.phone:
+            raise ValueError("请只填写一种登录账号")
+        return self
+
+    @property
+    def address(self) -> str:
+        return self.username or super().address
+
+
+class Credentials(LoginIdentity):
     # Older accounts can still sign in with their original password.
     password: SecretStr = Field(min_length=8, max_length=128)
 
@@ -86,16 +108,15 @@ NewPassword = Annotated[
 
 class UsernameInput(ApiModel):
     model_config = ConfigDict(extra="forbid", hide_input_in_errors=True)
-    username: str = Field(min_length=3, max_length=32, pattern="^[a-zA-Z][a-zA-Z0-9_]{2,31}$")
-
-    @field_validator("username")
-    @classmethod
-    def normalize_username(cls, value: str) -> str:
-        return value.lower()
+    username: Username
 
     @property
     def address(self) -> str:
         return self.username
+
+
+class SetUsername(UsernameInput):
+    password: SecretStr = Field(min_length=8, max_length=128)
 
 
 class RegistrationSettings(ApiModel):
@@ -147,8 +168,14 @@ class Registration(UsernameInput):
     captcha: PuzzleAnswer
 
 
-class LoginCaptcha(Contact):
+class LoginCaptcha(LoginIdentity):
     purpose: Literal["code", "password"] = "code"
+
+    @model_validator(mode="after")
+    def require_contact_for_code(self) -> Self:
+        if self.username and self.purpose != "password":
+            raise ValueError("请用已绑定的手机号或邮箱接收验证码")
+        return self
 
 
 class PasswordLogin(Credentials):

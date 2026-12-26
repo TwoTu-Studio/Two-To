@@ -269,3 +269,53 @@ def test_network_change_requires_a_password_challenge(account_client, verified_c
         proof = puzzle(client, EMAIL, "password")
         result = client.post(AUTH + "login", json={**credentials, "captcha": proof})
         assert result.json()["data"] == account
+
+
+def test_add_username_and_login_without_changing_legacy_contact(account_client, verified_contact):
+    client = account_client
+    original = verified_contact(EMAIL, PASSWORD)
+    body = {"username": "Alice_01", "password": PASSWORD}
+    url = AUTH + "set-username"
+    assert client.post(url, json={**body, "password": "wrong-password"}).json()["code"] == "11001"
+    expected = {**original, "username": "alice_01"}
+    assert client.post(url, json=body).json()["data"] == expected
+    assert client.post(AUTH + "current").json()["data"] == expected
+    assert client.post(url, json={**body, "username": "other"}).json()["code"] == "11020"
+    client.post(AUTH + "logout")
+    assert client.post(url, json=body).status_code == 401
+    assert client.post(AUTH + "login", json=body).json()["data"] == expected
+    assert (
+        client.post(AUTH + "login", json={**EMAIL, "password": PASSWORD}).json()["data"] == expected
+    )
+    verified_contact(PHONE, PASSWORD)
+    assert client.post(url, json=body).json()["code"] == "11019"
+
+
+def test_username_without_contact_and_password_challenge(account_client):
+    client = account_client
+    name = {"username": "New_user"}
+    captcha = client.post(AUTH + "registration-captcha", json=name).json()["data"]
+    body = {**name, "password": PASSWORD}
+    account = client.post(
+        AUTH + "register",
+        json={
+            **body,
+            "agreementVersion": "test-v1",
+            "captcha": {"captchaId": captcha["captchaId"], "offsetX": client.app.state.offset},
+        },
+    ).json()["data"]
+    client.post(AUTH + "logout")
+    assert client.post(AUTH + "login", json={**body, **PHONE}).status_code == 422
+    assert client.post(AUTH + "login-captcha", json=name).status_code == 422
+    for _ in range(3):
+        assert (
+            client.post(AUTH + "login", json={**name, "password": "bad login"}).status_code == 401
+        )
+    body["username"] = "NEW_USER"
+    assert client.post(AUTH + "login", json=body).json()["code"] == "11013"
+    challenge = puzzle(client, name, "password")
+    assert (
+        client.post(AUTH + "login", json={**body, "captcha": challenge}).json()["data"] == account
+    )
+    assert client.post(AUTH + "login", json=body).json()["data"] == account
+    client.app.state.login_delivery.send.assert_not_awaited()

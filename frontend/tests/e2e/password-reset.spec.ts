@@ -22,7 +22,7 @@ test.beforeEach(async ({ page }) => {
 
 async function requestCode(page: Page) {
   await page.goto('/login' + suffix)
-  await page.getByLabel('邮箱地址').fill(email)
+  await page.getByLabel('登录账号').fill(email)
   await page.getByRole('link', { name: '忘记密码？' }).click()
   await expect(page).toHaveURL('/forgot-password' + suffix)
   await expect(page.getByLabel('邮箱地址')).toHaveValue(email)
@@ -90,7 +90,7 @@ test('unverified contacts cannot reset, and going back only carries the contact'
   await expect(page.getByLabel('新密码', { exact: true })).toHaveCount(0)
   await button(page, '返回登录').click()
   await expect(page).toHaveURL('/login' + suffix)
-  await expect(page.getByLabel('邮箱地址')).toHaveValue(email)
+  await expect(page.getByLabel('登录账号')).toHaveValue(email)
   await expect(page.getByLabel('密码', { exact: true })).toHaveValue('')
 })
 
@@ -204,7 +204,7 @@ test('recovers lost send, verify and password responses without replaying writes
   expect(results).toHaveLength(0)
   await button(page, '返回登录').click()
   await expect(page).toHaveURL('/login' + suffix)
-  await expect(page.getByLabel('邮箱地址')).toHaveValue(email)
+  await expect(page.getByLabel('登录账号')).toHaveValue(email)
   await expect(page.getByLabel('密码', { exact: true })).toHaveValue('')
 })
 

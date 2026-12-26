@@ -5,6 +5,7 @@ from ipaddress import ip_address, ip_network
 from pwdlib import PasswordHash
 from pydantic import SecretStr
 from redis.asyncio import Redis
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.concurrency import run_in_threadpool
 
@@ -13,12 +14,12 @@ from app.modules.auth import repository
 from app.modules.auth.models import UserAccount
 from app.modules.auth.registration import VerificationFlow, password_key
 from app.modules.auth.schemas import (
-    AccountData,
     Contact,
     Credentials,
     PasswordLogin,
     Registration,
     SessionAccount,
+    SetUsername,
     VerifyCode,
 )
 
@@ -117,7 +118,11 @@ async def login(
         raise BusinessError(400, "11013", "请先完成滑块验证再登录。")
 
     async with db.begin():
-        account = await repository.by_contact(db, credentials)
+        account = (
+            await repository.by_username(db, credentials.username)
+            if credentials.username
+            else await repository.by_contact(db, credentials)
+        )
         valid = await run_in_threadpool(
             _passwords.verify,
             credentials.password.get_secret_value(),
@@ -163,15 +168,48 @@ async def stored_session(redis: Redis, token: str | None) -> SessionAccount | No
     return SessionAccount.model_validate_json(data) if data else None
 
 
-async def read_session(db: AsyncSession, redis: Redis, token: str | None) -> AccountData | None:
+async def read_session(db: AsyncSession, redis: Redis, token: str | None) -> SessionAccount | None:
     account = await stored_session(redis, token)
     if account is None:
         return None
     async with db.begin():
-        if await repository.has_version(db, account.id, account.credential_version):
-            return account
+        # The session authenticates the ID and version. Aliases may change on another device.
+        user = await repository.session_user(db, account)
+        if user:
+            return account_data(user)
     await end_session(redis, token)
     return None
+
+
+async def locked_user(db: AsyncSession, viewer: SessionAccount) -> UserAccount:
+    user = await repository.session_user(db, viewer, lock=True)
+    if not user:
+        raise BusinessError(401, "11003", "登录已过期，请重新登录。")
+    return user
+
+
+async def check_current_password(user: UserAccount, password: SecretStr) -> None:
+    if not await run_in_threadpool(
+        _passwords.verify, password.get_secret_value(), user.password_hash
+    ):
+        raise BusinessError(400, "11001", "当前密码有误，请重新输入。")
+
+
+async def set_username(
+    db: AsyncSession, viewer: SessionAccount, data: SetUsername
+) -> SessionAccount:
+    try:
+        async with db.begin():
+            user = await locked_user(db, viewer)
+            if user.username is not None:
+                raise BusinessError(409, "11020", "已设置用户名，无法再次修改。")
+            await check_current_password(user, data.password)
+            user.username = data.username
+    except IntegrityError as exc:
+        if getattr(exc.orig, "sqlstate", None) != "23505":
+            raise
+        raise BusinessError(409, "11019", "这个用户名已被使用，请换一个。") from None
+    return account_data(user)
 
 
 async def end_session(redis: Redis, token: str | None) -> None:

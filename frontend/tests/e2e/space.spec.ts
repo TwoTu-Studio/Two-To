@@ -64,7 +64,7 @@ test('expired session during profile creation requires login and returns to home
   await page.getByLabel('它叫什么名字？').fill('汤圆')
   await page.getByRole('button', { name: '创建档案' }).click()
   await expect(page).toHaveURL('/login?next=profile&breed=ragdoll')
-  await page.getByLabel('邮箱地址').fill(viewer.email)
+  await page.getByLabel('登录账号').fill(viewer.email)
   await page.getByLabel('密码', { exact: true }).fill('Test long pass 123')
   await page.getByRole('button', { name: '登录', exact: true }).click()
   await expect(page).toHaveURL('/')
@@ -140,7 +140,7 @@ test('login error, password visibility and expired session', async ({ page }) =>
   const email = 'user@example.org'
   await page.goto('/login')
   await page.route('/api/v1/auth/login', (r) => reply(r, null, 401, '11001', '邮箱或密码有误'))
-  await page.getByLabel('邮箱地址').fill(email)
+  await page.getByLabel('登录账号').fill(email)
   const password = page.getByLabel('密码', { exact: true })
   await password.fill('test-password')
   await page.getByLabel('显示密码').click()

@@ -6,6 +6,13 @@ export type Contact = { channel: Channel; value: string }
 export type ContactBody = components['schemas']['Contact']
 export const emptyContact: Contact = { channel: 'email', value: '' }
 
+export function loginContact(input: string): Contact | null {
+  const value = input.trim()
+  if (value.includes('@')) return { channel: 'email', value }
+  if (/^[+\d]/.test(value)) return { channel: 'phone', value: phoneInput(value) }
+  return null
+}
+
 export function usernameFeedback(value: string) {
   return /^[a-zA-Z][a-zA-Z0-9_]{2,31}$/.test(value.trim())
     ? ''

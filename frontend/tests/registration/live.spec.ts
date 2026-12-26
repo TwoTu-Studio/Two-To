@@ -110,6 +110,13 @@ for (const mobile of [false, true]) {
       expect(inbox.size).toBe(0)
       await page.getByRole('button', { name: '退出登录' }).click()
       await expect(page).toHaveURL('/login')
+      await page.getByLabel('登录账号').fill(username.toUpperCase())
+      await page.getByLabel('密码', { exact: true }).fill(password)
+      await page.screenshot({ path: testInfo.outputPath('login.png'), fullPage: true })
+      await page.getByRole('button', { name: '登录', exact: true }).click()
+      await expect(page).toHaveURL('/')
+      await page.getByRole('link', { name: '我的空间' }).click()
+      await expect(page.locator('.viewer')).toHaveText(username)
     })
   })
 }
