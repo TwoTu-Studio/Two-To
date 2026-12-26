@@ -20,12 +20,25 @@ npm run dev
 | `npm run lint` | ESLint 检查 |
 | `npm run format:check` | 检查格式，`npm run format` 可自动修正 |
 | `npm run typecheck` | TypeScript 严格类型检查 |
-| `npm test` | Vitest 路由、匹配规则和日记测试 |
+| `npm test` | Vitest 路由、账号表单、匹配规则和日记测试 |
 | `npm run build` | 类型检查和生产构建，输出至 `dist/` |
 | `npm run api:generate` | 用 uv 加载本地 FastAPI 应用，从 OpenAPI 生成类型，无需启动服务 |
 | `npm run test:e2e` | Playwright 自动启动独立的 Vite（5174）和 FastAPI（8001），验证桌面和手机视口 |
+| `npm run test:registration` | 在独立测试库上联调邮箱和手机号注册、恢复进度、自动登录和再次登录 |
 
 生成接口类型及端到端测试需要 uv。首次执行浏览器测试时运行 `npx playwright install chromium --only-shell` 安装无头浏览器。连接检查通过 Vite 代理访问 FastAPI。Playwright 在浏览器中模拟账号、档案和日记写入以及异常响应，后端集成测试负责验证数据读写和账号隔离。
+
+## 注册浏览器联调
+
+先按[后端开发与测试](../backend/README.md#开发与测试)准备 `backend/.env.test`，使用本机 PostgreSQL 的 `two_to_test` 和 Redis 15 号库。在 `backend/` 执行 `env -u TWO_TO_DATABASE_URL uv run --locked --env-file .env.test alembic upgrade head`，然后在 `frontend/` 执行以下命令。
+
+```sh
+npm run test:registration
+```
+
+Playwright 启动 Vite（5175）和专用 FastAPI 测试进程（8002）。桌面用鼠标，手机视口用触摸事件，分别验证邮箱和手机号注册。浏览器通过 Vite 同源代理调用[注册接口](../docs/development/注册接口与联调.md)，由后端生成并核验拼图、验证码和会话。测试进程通过私有管道向测试脚本提供拼图位置和验证码。只模拟邮件与短信投递，无需渠道密钥。结束时回滚数据库事务，Redis 测试数据按有效期过期。截图在 `test-results/` 下，下次运行 Playwright 会刷新此目录。
+
+日常开发的 `npm run dev` 使用常规后端。实际发送需先完成[注册投递配置](../backend/README.md#注册投递配置)，未配置时页面会显示渠道暂不可用及日志 ID。当前协议和隐私政策为试用文案，正式发布前需确认内容，并与后端的协议版本同步更新。
 
 ## 页面入口
 
@@ -33,13 +46,15 @@ npm run dev
 | --- | --- |
 | `/` | 游客选择「我还没养宠」或「我已经养宠」，也可以登录、注册或体验示例 |
 | `/match` | 免登录测评、查看猫狗品种与准备事项、修改回答和选定意向 |
-| `/login`、`/register` | 邮箱登录或创建账号，桌面左右分栏，手机上下排列 |
+| `/login`、`/register` | 邮箱或中国大陆手机号加密码登录。注册先通过滑块与验证码验证联系方式，再设置密码、确认协议 |
 | `/app` | 未建档时选择测评或直接建档，已有档案时显示日记、时光轴和那年今日 |
 | `/app/new` | 登录后为宠物建档，品种选填。已有档案时返回个人空间 |
 | `/demo` | 免登录体验奶糖的日记和照片对比，试写只保留在本页 |
 | `/system/health` | 检查前端到 API 的连接，支持重试 |
 
 测评使用前端规则对三种猫和三种狗排序。只想养猫时，第四题询问对叫声的接受度。选择狗狗或还没想好时，第四题询问日常户外活动。报告单独列出需要先解决的照护条件。题目、排序规则与品种资料放在 `features/matching/`，配图放在 `assets/matching/`。
+
+注册期间仅在当前标签页的 `sessionStorage` 中暂存渠道、联系方式和恢复期限。刷新时使用 HttpOnly Cookie 向服务端查询当前步骤和倒计时。验证码和密码不写入浏览器存储。已有账号验证后转到对应登录方式，需输入原密码。其他标签页登录或退出时，正在注册、登录或操作个人空间的页面会暂停，提示核对账号。
 
 答题进度和意向通过 `sessionStorage` 在同一标签页内恢复，游客和各账号分开保存。用户选择「我已接它回家，去建档」后，登录或注册页会保留 `next=profile` 和可识别的 `breed` 标识。只有提交建档表单时才将实际品种写入档案。
 
