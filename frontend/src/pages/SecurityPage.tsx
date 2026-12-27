@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { KeyRound, ChevronRight, Mail, Smartphone, ShieldCheck } from 'lucide-react'
 import { Link, Navigate, useSearchParams } from 'react-router'
+import { AccountLayout } from '@/components/AccountLayout'
 import { Feedback } from '@/components/Feedback'
 import { Story } from '@/components/Story'
 import { SecurityChangeForm, type Change } from '@/features/auth/SecurityChangeForm'
@@ -40,20 +41,28 @@ export function SecurityPage({ guide = false }: { guide?: boolean }) {
       </main>
     )
   if (!viewer.data) return <Navigate to={'/login' + suffix} replace state={{ passwordChanged }} />
+  const settings = (
+    <SecuritySettings
+      key={viewer.data.id}
+      account={viewer.data}
+      guide={guide}
+      after={after}
+      onPasswordChanged={() => setPasswordChanged(true)}
+    />
+  )
+  if (!guide)
+    return (
+      <AccountLayout>
+        <title>账号安全 · Two-To</title>
+        {settings}
+      </AccountLayout>
+    )
   return (
     <main className="auth-layout">
-      <title>{guide ? '注册成功' : '账号安全'} · Two-To</title>
+      <title>注册成功 · Two-To</title>
       <Story />
       <section className="auth-panel">
-        <div className="auth-content">
-          <SecuritySettings
-            key={viewer.data.id}
-            account={viewer.data}
-            guide={guide}
-            after={after}
-            onPasswordChanged={() => setPasswordChanged(true)}
-          />
-        </div>
+        <div className="auth-content">{settings}</div>
       </section>
     </main>
   )
@@ -223,7 +232,7 @@ function SecuritySettings({
       {!account.emailVerified && !account.phoneVerified && !done && (
         <p className="security-warning">未验证联系方式时，无法自助找回密码。</p>
       )}
-      {guide ? (
+      {guide && (
         <Link
           to={after}
           replace
@@ -231,10 +240,6 @@ function SecuritySettings({
           onClick={() => remember(null, 'bind')}
         >
           {done ? '继续' : '暂时跳过'}
-        </Link>
-      ) : (
-        <Link className="link security-return" to="/">
-          返回首页
         </Link>
       )}
     </section>

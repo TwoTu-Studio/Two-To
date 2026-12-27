@@ -25,6 +25,7 @@ export function WelcomePage() {
               <Link className="link" to="/app">
                 我的空间
               </Link>
+              <Link to="/account/profile">个人资料</Link>
               <Link to="/account/security">账号安全</Link>
               <button
                 type="button"

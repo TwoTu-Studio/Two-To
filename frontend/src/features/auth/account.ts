@@ -24,6 +24,7 @@ export function useSessionChanged(pause: boolean) {
     function changedElsewhere() {
       remember(null)
       client.removeQueries({ queryKey: ['space'] })
+      client.removeQueries({ queryKey: ['profile'] })
       if (pause) setChanged(true)
       void client.invalidateQueries({ queryKey: accountKey })
     }
@@ -46,6 +47,7 @@ export function useAccount() {
 function sessionChanged(client: QueryClient) {
   remember(null)
   client.removeQueries({ queryKey: ['space'] })
+  client.removeQueries({ queryKey: ['profile'] })
   sessions?.postMessage('changed')
 }
 

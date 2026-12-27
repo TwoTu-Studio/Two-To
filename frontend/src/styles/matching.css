@@ -1,5 +1,7 @@
 .welcome-nav {
-  gap: 24px;
+  gap: 20px;
+  flex-wrap: wrap;
+  justify-content: center;
 }
 .welcome-nav a:hover,
 .journey-demo:hover {
