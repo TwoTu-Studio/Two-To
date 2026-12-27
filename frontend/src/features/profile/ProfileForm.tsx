@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { useBlocker } from 'react-router'
 import { Check, ChevronDown, LockKeyhole, X } from 'lucide-react'
 import { Feedback } from '@/components/Feedback'
+import { RegionPicker } from './RegionPicker'
 import { AuthDialog } from '@/features/auth/AuthDialog'
 import { useSaveProfile, type Profile } from './profile'
 import { changes, draftOf, problems, today, type Draft } from './validation'
@@ -143,6 +144,7 @@ export function ProfileForm({ owner, profile }: { owner: number; profile: Profil
               )}
             </div>
           </div>
+          <RegionPicker value={draft} change={edit} />
           <div>
             <div className="profile-label">
               <label htmlFor="bio">个人简介</label>

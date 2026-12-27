@@ -15,6 +15,9 @@ export function draftOf(profile: Profile) {
     gender: profile.gender ?? ('' as const),
     birthday: profile.birthday ?? '',
     bio: profile.bio ?? '',
+    countryCode: profile.countryCode ?? '',
+    provinceCode: profile.provinceCode ?? '',
+    cityCode: profile.cityCode ?? '',
   }
 }
 
@@ -28,6 +31,9 @@ export function changes(draft: Draft, profile: Profile): ProfilePatch {
   if (bio !== (profile.bio ?? null)) patch.bio = bio
   if (draft.gender !== (profile.gender ?? '')) patch.gender = draft.gender || null
   if (draft.birthday !== (profile.birthday ?? '')) patch.birthday = draft.birthday || null
+  for (const key of ['countryCode', 'provinceCode', 'cityCode'] as const) {
+    if (draft[key] !== (profile[key] ?? '')) patch[key] = draft[key] || null
+  }
   return patch
 }
 
