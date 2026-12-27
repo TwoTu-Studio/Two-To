@@ -88,3 +88,128 @@ button.security-row:hover {
 .auth-form .subtitle bdi {
   overflow-wrap: anywhere;
 }
+.deletion-entry {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  margin-top: 26px;
+  padding: 21px 2px 5px;
+  border-top: 1px solid var(--color-line);
+  color: var(--color-failure);
+  font-size: 15px;
+}
+.deletion-entry:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.deletion-entry svg:last-child {
+  margin-left: auto;
+}
+.deletion-terms {
+  display: grid;
+  gap: 18px;
+  margin-top: 24px;
+  padding-block: 22px;
+  border-block: 1px solid var(--color-line);
+}
+.deletion-terms section {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 4px 12px;
+}
+.deletion-terms svg {
+  color: var(--color-accent);
+  margin-top: 2px;
+}
+.deletion-terms h2 {
+  font-size: 15px;
+  font-weight: 600;
+}
+.deletion-terms p {
+  grid-column: 2;
+  font-size: 14px;
+  color: var(--color-muted);
+  line-height: 1.6;
+}
+.deletion-confirm {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin: 0;
+  cursor: pointer;
+}
+.deletion-confirm input {
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  accent-color: var(--color-ink);
+}
+.deletion-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 26px;
+}
+.deletion-actions button {
+  white-space: nowrap;
+}
+.deletion-form .deletion-actions .primary {
+  margin: 0;
+  width: auto;
+  min-height: 46px;
+  font-size: 15px;
+  background: var(--color-failure);
+}
+.deletion-form .deletion-actions .primary:not(:disabled):hover {
+  background: #922c22;
+}
+.deletion-deadline {
+  margin-top: 26px;
+  padding: 18px 20px;
+  border-radius: 12px;
+  background: #f8efe5;
+}
+.deletion-deadline span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  color: var(--color-accent);
+}
+.deletion-deadline time {
+  display: block;
+  font-weight: 600;
+  margin-top: 8px;
+}
+.pending-deletion .security-return {
+  width: 100%;
+  margin-top: 12px;
+  min-height: 44px;
+}
+.account-sheet .deletion-form h1 {
+  font-size: clamp(25px, 3vw, 28px);
+}
+.deletion-form .subtitle,
+.deletion-terms p,
+.pending-deletion .subtitle {
+  text-wrap: pretty;
+}
+.auth-form.deletion-form fieldset {
+  margin-top: 22px;
+  gap: 16px;
+}
+@media (max-width: 760px) {
+  .deletion-actions button {
+    flex: 1;
+    padding-inline: 8px;
+  }
+  .deletion-actions .primary {
+    flex-grow: 1.5;
+  }
+  .deletion-terms {
+    margin-top: 18px;
+    gap: 14px;
+    padding-block: 17px;
+  }
+}

@@ -8,6 +8,9 @@ import { ApiError } from '@/api/request'
 import { accountKey } from '@/features/auth/account'
 
 function handleExpiredSession(error: Error) {
+  if (error instanceof ApiError && error.code === '11026') {
+    void queryClient.invalidateQueries({ queryKey: accountKey })
+  }
   if (error instanceof ApiError && (error.code === '11003' || error.code === '11024')) {
     queryClient.setQueryData(accountKey, null)
     queryClient.removeQueries({ queryKey: ['space'] })

@@ -5,6 +5,7 @@ import { emptyContact, pendingContact, remember } from './contact'
 import { LoginForm } from './LoginForm'
 import { RegistrationForm } from './RegistrationForm'
 import { ResetPasswordForm } from './ResetPasswordForm'
+import { formatDeadline } from './AccountDeletion'
 
 export function AuthForm({ mode, suffix }: { mode: AuthPageMode; suffix: string }) {
   const register = mode === 'register'
@@ -12,7 +13,15 @@ export function AuthForm({ mode, suffix }: { mode: AuthPageMode; suffix: string 
   const [contact, setContact] = useState(() => pendingContact(mode) ?? emptyContact)
   const { state } = useLocation()
   const [notice, setNotice] = useState(
-    state?.passwordChanged ? '密码已修改，请使用新密码重新登录。' : '',
+    state?.deletionAt
+      ? '注销申请已提交，所有设备已退出。如需恢复，请在 ' +
+          formatDeadline(state.deletionAt) +
+          ' 前重新登录并撤销注销。'
+      : state?.restored
+        ? '已撤销注销，请重新登录。'
+        : state?.passwordChanged
+          ? '密码已修改，请使用新密码重新登录。'
+          : '',
   )
   function goToLogin(message: string) {
     remember(null)

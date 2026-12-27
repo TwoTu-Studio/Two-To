@@ -59,6 +59,15 @@ function sessionChanged(client: QueryClient) {
   sessions?.postMessage('changed')
 }
 
+async function replaceSession(
+  client: QueryClient,
+  account: components['schemas']['AccountData'] | null,
+) {
+  await client.cancelQueries({ queryKey: accountKey })
+  client.setQueryData(accountKey, account)
+  sessionChanged(client)
+}
+
 export function usePasswordResetComplete() {
   const client = useQueryClient()
   return () => {
@@ -95,11 +104,7 @@ export function useAuthenticate<M extends AuthMode>(mode: M) {
     retry: false,
     gcTime: 0,
     networkMode: 'always',
-    onSuccess: async (account) => {
-      await client.cancelQueries({ queryKey: accountKey })
-      client.setQueryData(accountKey, account)
-      sessionChanged(client)
-    },
+    onSuccess: (account) => replaceSession(client, account),
   })
 }
 
@@ -108,10 +113,38 @@ export function useLogout() {
   return useMutation({
     mutationFn: () => unwrap(api.POST('/api/v1/auth/logout')),
     networkMode: 'always',
-    onSuccess: async () => {
-      await client.cancelQueries({ queryKey: accountKey })
-      client.setQueryData(accountKey, null)
-      sessionChanged(client)
+    onSuccess: () => replaceSession(client, null),
+  })
+}
+
+export function useRequestDeletion(onScheduled: (deadline: string) => void) {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (body: components['schemas']['RequestDeletion']) =>
+      unwrap(
+        api.POST('/api/v1/auth/request-deletion', { body, signal: AbortSignal.timeout(20000) }),
+      ),
+    retry: false,
+    gcTime: 0,
+    networkMode: 'always',
+    onSuccess: ({ deletionAt }) => {
+      onScheduled(deletionAt)
+      return replaceSession(client, null)
+    },
+  })
+}
+
+export function useCancelDeletion(onRestored: (id: number) => void | Promise<void>) {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: () =>
+      unwrap(api.POST('/api/v1/auth/cancel-deletion', { signal: AbortSignal.timeout(20000) })),
+    retry: false,
+    networkMode: 'always',
+    onSuccess: async (account) => {
+      // Leave the login route before it can redirect the restored account to the home page.
+      await onRestored(account.id)
+      await replaceSession(client, account)
     },
   })
 }

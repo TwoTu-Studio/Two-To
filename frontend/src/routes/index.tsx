@@ -1,5 +1,6 @@
 import { createRoutesFromElements, Navigate, Outlet, Route, useLocation } from 'react-router'
-import { useSessionChanged } from '@/features/auth/account'
+import { useAccount, useSessionChanged } from '@/features/auth/account'
+import { PendingDeletion } from '@/features/auth/AccountDeletion'
 import { ProfilePage } from '@/pages/ProfilePage'
 import { SecurityPage } from '@/pages/SecurityPage'
 import { WelcomePage } from '@/pages/WelcomePage'
@@ -10,6 +11,7 @@ import { SystemPage } from '@/pages/SystemPage'
 
 function SessionGuard() {
   const { pathname } = useLocation()
+  const account = useAccount()
   const changed = useSessionChanged(
     [
       '/login',
@@ -32,23 +34,27 @@ function SessionGuard() {
         </a>
       </main>
     )
+  if (account.data?.deletionAt)
+    return <PendingDeletion account={account.data} deadline={account.data.deletionAt} />
   return <Outlet />
 }
 
 export const routes = createRoutesFromElements(
-  <Route element={<SessionGuard />}>
-    <Route path="/" element={<WelcomePage />} />
-    <Route path="/match" element={<MatchPage />} />
-    <Route path="/app/new" element={<SpacePage create />} />
-    <Route path="/account/bind" element={<SecurityPage guide />} />
-    <Route path="/account/profile" element={<ProfilePage />} />
-    <Route path="/account/security" element={<SecurityPage />} />
-    <Route path="/login" element={<AuthPage mode="login" />} />
-    <Route path="/register" element={<AuthPage mode="register" />} />
-    <Route path="/forgot-password" element={<AuthPage mode="reset" />} />
-    <Route path="/app" element={<SpacePage />} />
-    <Route path="/demo" element={<SpacePage demo />} />
+  <>
     <Route path="/system/health" element={<SystemPage />} />
-    <Route path="*" element={<Navigate to="/" replace />} />
-  </Route>,
+    <Route element={<SessionGuard />}>
+      <Route path="/" element={<WelcomePage />} />
+      <Route path="/match" element={<MatchPage />} />
+      <Route path="/app/new" element={<SpacePage create />} />
+      <Route path="/account/bind" element={<SecurityPage guide />} />
+      <Route path="/account/profile" element={<ProfilePage />} />
+      <Route path="/account/security" element={<SecurityPage />} />
+      <Route path="/login" element={<AuthPage mode="login" />} />
+      <Route path="/register" element={<AuthPage mode="register" />} />
+      <Route path="/forgot-password" element={<AuthPage mode="reset" />} />
+      <Route path="/app" element={<SpacePage />} />
+      <Route path="/demo" element={<SpacePage demo />} />
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Route>
+  </>,
 )

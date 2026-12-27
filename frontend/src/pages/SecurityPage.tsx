@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { KeyRound, ChevronRight, Mail, Smartphone, ShieldCheck } from 'lucide-react'
-import { Link, Navigate, useSearchParams } from 'react-router'
+import { KeyRound, ChevronRight, Mail, Smartphone, ShieldCheck, UserRoundMinus } from 'lucide-react'
+import { Link, Navigate, useLocation, useSearchParams } from 'react-router'
 import { AccountLayout } from '@/components/AccountLayout'
 import { Feedback } from '@/components/Feedback'
 import { Story } from '@/components/Story'
@@ -15,6 +15,7 @@ import {
 } from '@/features/auth/contact'
 import { BindingForm } from '@/features/auth/BindingForm'
 import { ChooseUsername } from '@/features/auth/ChooseUsername'
+import { DeletionForm } from '@/features/auth/AccountDeletion'
 import { authDestination } from '@/features/matching/paths'
 import type { components } from '@/api/schema'
 import '@/styles/auth.css'
@@ -26,6 +27,7 @@ const labels = { phone: '手机号', email: '邮箱' }
 export function SecurityPage({ guide = false }: { guide?: boolean }) {
   const viewer = useAccount()
   const [passwordChanged, setPasswordChanged] = useState(false)
+  const [deletionAt, setDeletionAt] = useState<string>()
   const [search] = useSearchParams()
   const { after, suffix } = authDestination(search)
   if (viewer.isPending)
@@ -40,7 +42,8 @@ export function SecurityPage({ guide = false }: { guide?: boolean }) {
         <Feedback error={viewer.error} retry={() => void viewer.refetch()} />
       </main>
     )
-  if (!viewer.data) return <Navigate to={'/login' + suffix} replace state={{ passwordChanged }} />
+  if (!viewer.data)
+    return <Navigate to={'/login' + suffix} replace state={{ passwordChanged, deletionAt }} />
   const settings = (
     <SecuritySettings
       key={viewer.data.id}
@@ -48,6 +51,7 @@ export function SecurityPage({ guide = false }: { guide?: boolean }) {
       guide={guide}
       after={after}
       onPasswordChanged={() => setPasswordChanged(true)}
+      onScheduled={setDeletionAt}
     />
   )
   if (!guide)
@@ -73,18 +77,28 @@ function SecuritySettings({
   guide,
   after,
   onPasswordChanged,
+  onScheduled,
 }: {
   account: Account
   guide: boolean
   after: string
   onPasswordChanged: () => void
+  onScheduled: (deadline: string) => void
 }) {
   const refresh = useConfirmSession()
-  const [editing, setEditing] = useState<Change | null>(null)
+  const { state } = useLocation()
+  const [editing, setEditing] = useState<Change | 'delete' | null>(null)
   const [target, setTarget] = useState<Contact | null>(() => pendingContact('bind'))
-  const [notice, setNotice] = useState('')
+  const [notice, setNotice] = useState(
+    state?.restored === account.id ? '已撤销注销，账号已恢复使用。' : '',
+  )
   const [choose, setChoose] = useState(false)
   if (choose && !account.username) return <ChooseUsername skip={() => setChoose(false)} />
+  if (editing === 'delete') {
+    return (
+      <DeletionForm account={account} onBack={() => setEditing(null)} onScheduled={onScheduled} />
+    )
+  }
   if (editing) {
     const display =
       editing === 'email' && account.email
@@ -231,6 +245,20 @@ function SecuritySettings({
       )}
       {!account.emailVerified && !account.phoneVerified && !done && (
         <p className="security-warning">未验证联系方式时，无法自助找回密码。</p>
+      )}
+      {!guide && (
+        <button
+          type="button"
+          className="deletion-entry"
+          onClick={() => {
+            setNotice('')
+            setEditing('delete')
+          }}
+        >
+          <UserRoundMinus size={19} aria-hidden />
+          注销账号
+          <ChevronRight size={17} aria-hidden />
+        </button>
       )}
       {guide && (
         <Link
