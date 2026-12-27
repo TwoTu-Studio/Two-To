@@ -97,7 +97,19 @@ export function ProfileForm({ owner, profile }: { owner: number; profile: Profil
           </div>
           <div className="profile-pair">
             <div>
-              <label htmlFor="gender">性别</label>
+              <div className="profile-label">
+                <label htmlFor="gender">性别</label>
+                {draft.gender && (
+                  <button
+                    type="button"
+                    className="link"
+                    aria-label="清空性别"
+                    onClick={() => edit({ gender: '' })}
+                  >
+                    清空
+                  </button>
+                )}
+              </div>
               <div className="profile-select">
                 <select
                   className="field"
@@ -105,11 +117,11 @@ export function ProfileForm({ owner, profile }: { owner: number; profile: Profil
                   value={draft.gender}
                   onChange={(e) => edit({ gender: e.target.value as Draft['gender'] })}
                 >
-                  <option value="">未设置</option>
+                  <option value="" disabled hidden>
+                    请选择
+                  </option>
                   <option value="male">男</option>
                   <option value="female">女</option>
-                  <option value="other">其他</option>
-                  <option value="undisclosed">不愿透露</option>
                 </select>
                 <ChevronDown size={17} aria-hidden />
               </div>

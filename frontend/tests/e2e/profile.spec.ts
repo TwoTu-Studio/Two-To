@@ -43,7 +43,7 @@ test('edit, validate, retain on error, save only changed fields and cancel', asy
   let attempts = 0
   await page.route(update, (r) => {
     const changes = r.request().postDataJSON()
-    expect(changes).toEqual({ nickname: '筱雨', gender: 'undisclosed', birthday: null, bio: null })
+    expect(changes).toEqual({ nickname: '筱雨', gender: 'male', birthday: null, bio: null })
     if (++attempts === 1) return respond(r, null, 503, '90000', '稍后重试')
     return respond(r, { ...profile, ...location, ...changes })
   })
@@ -62,7 +62,10 @@ test('edit, validate, retain on error, save only changed fields and cancel', asy
   await field(page, '个人简介').fill('新'.repeat(201))
   await expect(page.getByRole('alert')).toContainText('200')
   await field(page, '个人简介').fill('')
-  await field(page, '性别').selectOption('undisclosed')
+  const gender = field(page, '性别')
+  await expect(gender.locator('option:enabled')).toHaveText(['男', '女'])
+  await expect(gender).toHaveValue('female')
+  await gender.selectOption('male')
   await field(page, '出生日期').fill('2099-01-03')
   await expect(page.getByRole('alert')).toContainText('不能晚于今天')
   await page.getByRole('button', { name: '清空出生日期' }).click()

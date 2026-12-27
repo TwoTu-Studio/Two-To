@@ -8,7 +8,7 @@ from pydantic import ConfigDict, StringConstraints, field_validator, model_valid
 from app.common.responses import ApiModel
 from app.modules.region.schemas import CountryCode, DivisionCode
 
-Gender = Literal["male", "female", "other", "undisclosed"]
+Gender = Literal["male", "female"]
 Nickname = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=20)]
 Bio = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
 

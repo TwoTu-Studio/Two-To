@@ -975,7 +975,7 @@ export interface components {
       /** Nickname */
       nickname?: string | null
       /** Gender */
-      gender?: ('male' | 'female' | 'other' | 'undisclosed') | null
+      gender?: ('male' | 'female') | null
       /** Birthday */
       birthday?: string | null
       /** Bio */
@@ -992,7 +992,7 @@ export interface components {
       /** Nickname */
       nickname?: string | null
       /** Gender */
-      gender?: ('male' | 'female' | 'other' | 'undisclosed') | null
+      gender?: ('male' | 'female') | null
       /** Birthday */
       birthday?: string | null
       /** Bio */

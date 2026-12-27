@@ -18,6 +18,8 @@ from app.modules.region.service import options, validate
         {"nickname": "长" * 21},
         {"nickname": "两\n行"},
         {"gender": "unknown"},
+        {"gender": "other"},
+        {"gender": "undisclosed"},
         {"birthday": "2025-02-29"},
         {"birthday": "2024-01-03T00:00:00"},
         {"birthday": 0},

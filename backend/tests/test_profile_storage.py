@@ -21,6 +21,14 @@ def test_profiles_are_optional_and_unique_per_account(account_client, verified_c
         saved = (await conn.execute(row)).one()
         assert saved.nickname is saved.gender is saved.bio is saved.birthday is None
         assert saved.created_at and saved.updated_at
+        for removed in ("other", "undisclosed"):
+            with pytest.raises(IntegrityError):
+                async with conn.begin_nested():
+                    await conn.execute(
+                        profile.update()
+                        .where(profile.c.user_id == user["id"])
+                        .values(gender=removed)
+                    )
         with pytest.raises(IntegrityError):
             async with conn.begin_nested():
                 await conn.execute(insert)

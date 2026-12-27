@@ -41,7 +41,7 @@ def test_create_edit_and_clear_preserve_account(account_client, verified_contact
         **EMPTY,
         "nickname": "春日",
         "birthday": "2000-02-29",
-        "gender": "undisclosed",
+        "gender": "female",
         "bio": "风\n和日丽",
     }
     update = {**data, "nickname": "   春日  "}

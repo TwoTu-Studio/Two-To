@@ -11,9 +11,7 @@ class UserProfile(Timestamped, Base):
 
     __tablename__ = "user_profile"
     __table_args__ = (
-        CheckConstraint(
-            "gender IN ('male', 'female', 'other', 'undisclosed')", name="ck_profile_gender"
-        ),
+        CheckConstraint("gender IN ('male', 'female')", name="ck_profile_gender"),
         CheckConstraint(
             "province_code IS NULL OR country_code IS NOT NULL", name="ck_profile_country"
         ),
