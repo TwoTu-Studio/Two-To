@@ -418,6 +418,40 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/api/v1/profile/detail': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** 读取本人的个人资料 */
+    post: operations['getMyProfile']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/profile/update': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** 更新本人提供的字段，传 null 清空 */
+    post: operations['updateMyProfile']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/api/v1/pet/detail': {
     parameters: {
       query?: never
@@ -602,6 +636,16 @@ export interface components {
       /** Message */
       message: string
       data: components['schemas']['PetData']
+      /** Logid */
+      logId: string
+    }
+    /** ApiResponse[ProfileData] */
+    ApiResponse_ProfileData_: {
+      /** Code */
+      code: string
+      /** Message */
+      message: string
+      data: components['schemas']['ProfileData']
       /** Logid */
       logId: string
     }
@@ -898,6 +942,28 @@ export interface components {
       arrivalDate?: string | null
       /** Id */
       id: number
+    }
+    /** ProfileData */
+    ProfileData: {
+      /** Nickname */
+      nickname?: string | null
+      /** Gender */
+      gender?: ('male' | 'female' | 'other' | 'undisclosed') | null
+      /** Birthday */
+      birthday?: string | null
+      /** Bio */
+      bio?: string | null
+    }
+    /** ProfileUpdate */
+    ProfileUpdate: {
+      /** Nickname */
+      nickname?: string | null
+      /** Gender */
+      gender?: ('male' | 'female' | 'other' | 'undisclosed') | null
+      /** Birthday */
+      birthday?: string | null
+      /** Bio */
+      bio?: string | null
     }
     /** PuzzleAnswer */
     PuzzleAnswer: {
@@ -2569,6 +2635,77 @@ export interface operations {
     responses: {
       /** @description Successful Response */
       200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiResponse_NoneType_']
+        }
+      }
+    }
+  }
+  getMyProfile: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiResponse_ProfileData_']
+        }
+      }
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiResponse_NoneType_']
+        }
+      }
+    }
+  }
+  updateMyProfile: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ProfileUpdate']
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiResponse_ProfileData_']
+        }
+      }
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiResponse_NoneType_']
+        }
+      }
+      /** @description Unprocessable Content */
+      422: {
         headers: {
           [name: string]: unknown
         }
