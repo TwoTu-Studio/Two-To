@@ -11,17 +11,25 @@ type Login = components['schemas']['PasswordLogin'] | components['schemas']['Ver
 type Signup = components['schemas']['Registration']
 export const accountKey = ['account'] as const
 
-// Only signal that the shared cookie changed. Never send account details or tokens.
+// Only signal changes. Never send account details or tokens to other tabs.
 const sessions =
   typeof window !== 'undefined' && window.BroadcastChannel
     ? new BroadcastChannel('two-to:session')
     : null
 
+export function notifyProfileSaved() {
+  sessions?.postMessage('profile-saved')
+}
+
 export function useSessionChanged(pause: boolean) {
   const client = useQueryClient()
   const [changed, setChanged] = useState(false)
   useEffect(() => {
-    function changedElsewhere() {
+    function changedElsewhere(event: MessageEvent) {
+      if (event.data === 'profile-saved') {
+        void client.invalidateQueries({ queryKey: ['profile'] })
+        return
+      }
       remember(null)
       client.removeQueries({ queryKey: ['space'] })
       client.removeQueries({ queryKey: ['profile'] })

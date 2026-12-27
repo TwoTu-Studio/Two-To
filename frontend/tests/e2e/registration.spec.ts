@@ -5,6 +5,7 @@ const account = { id: 42, username: 'river_12', email: null, phone: null }
 const password = 'A walk along the river'
 const auth = '/api/v1/auth/'
 test.beforeEach(async ({ page }) => {
+  await page.route('/api/v1/profile/detail', (r) => respond(r, { nickname: null }))
   await page.route(auth + 'current', (r) => respond(r, null))
   await page.route('/api/v1/pet/detail', (r) => respond(r, null))
   await mockRegistration(page)

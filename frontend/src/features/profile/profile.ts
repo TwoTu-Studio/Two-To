@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { accountKey, notifyProfileSaved } from '@/features/auth/account'
 import { api } from '@/api/client'
 import { unwrap } from '@/api/request'
 import type { components } from '@/api/schema'
@@ -34,7 +35,10 @@ export function useSaveProfile(owner: number) {
     onSuccess: async (saved) => {
       const queryKey = profileKey(owner)
       await client.cancelQueries({ queryKey })
+      if (client.getQueryData<components['schemas']['AccountData']>(accountKey)?.id !== owner)
+        return
       client.setQueryData(queryKey, saved)
+      notifyProfileSaved()
     },
   })
 }

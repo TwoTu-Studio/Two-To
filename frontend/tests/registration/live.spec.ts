@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page, type TestInfo } from '@playwright/test'
 import { spawn, type ChildProcessByStdio } from 'node:child_process'
 import { once } from 'node:events'
 import type { Readable, Writable } from 'node:stream'
@@ -88,6 +88,55 @@ async function getCode(page: Page, channel: string, mobile: boolean, path: strin
   return inbox.get(channel)!
 }
 
+async function verifyProfile(page: Page, username: string, testInfo: TestInfo) {
+  const second = await page.context().newPage()
+  try {
+    await second.goto('/account/profile')
+    const input = (name: string) => second.getByLabel(name, { exact: true })
+    const save = second.getByRole('button', { name: '保存修改' })
+    const name = '烟雨江南'
+    await expect(input('昵称')).toHaveValue('')
+    await expect(save).toBeDisabled()
+    await input('昵称').fill(name)
+    await input('性别').selectOption('undisclosed')
+    await input('出生日期').fill('2000-02-29')
+    await input('国家或地区').selectOption('CN')
+    await input('省份').selectOption('330000')
+    await input('城市').selectOption('330100')
+    await input('个人简介').fill('喜欢雨后的山，也喜欢傍晚的湖。')
+    await save.click()
+    await expect(second.getByText('资料已保存')).toBeVisible()
+    await expect(page.locator('.viewer')).toHaveText(name)
+    await second.reload()
+    await expect(input('昵称')).toHaveValue(name)
+    await expect(input('性别')).toHaveValue('undisclosed')
+    await expect(input('出生日期')).toHaveValue('2000-02-29')
+    await expect(input('城市')).toHaveValue('330100')
+    await expect(input('城市')).toHaveAttribute('title', '杭州市')
+    await expect(input('个人简介')).toHaveValue('喜欢雨后的山，也喜欢傍晚的湖。')
+    await expect(save).toBeDisabled()
+    expect(
+      await second.evaluate(() => JSON.stringify([localStorage, sessionStorage])),
+    ).not.toContain(name)
+    await second.screenshot({ path: testInfo.outputPath('profile.png'), fullPage: true })
+    await input('昵称').fill('')
+    await input('性别').selectOption('')
+    await second.getByRole('button', { name: '清空出生日期' }).click()
+    await second.getByRole('button', { name: '清空所在地区' }).click()
+    await input('个人简介').fill('')
+    await save.click()
+    await expect(second.getByText('资料已保存')).toBeVisible()
+    await expect(page.locator('.viewer')).toHaveText(username)
+    await second.reload()
+    for (const label of ['昵称', '性别', '出生日期', '国家或地区', '个人简介']) {
+      await expect(input(label)).toHaveValue('')
+    }
+    await expect(save).toBeDisabled()
+  } finally {
+    await second.close()
+  }
+}
+
 for (const mobile of [false, true])
   for (const phone of [false, true]) {
     const channel = phone ? 'sms' : 'email'
@@ -159,7 +208,10 @@ for (const mobile of [false, true])
         expect(
           await page.evaluate(() => JSON.stringify([localStorage, sessionStorage])),
         ).not.toContain(password)
+        await test.step('save, reload, sync across tabs and clear all five personal details', () =>
+          verifyProfile(page, username, testInfo))
         if (skip) {
+          await page.getByRole('link', { name: '个人资料' }).click()
           await page.getByRole('link', { name: '账号安全' }).click()
           await bind()
           await page.getByRole('link', { name: '返回首页' }).click()
@@ -173,6 +225,7 @@ for (const mobile of [false, true])
         await expect(page).toHaveURL('/')
         await page.getByRole('link', { name: '我的空间' }).click()
         await expect(page.locator('.viewer')).toHaveText(username)
+        await page.getByRole('link', { name: '个人资料' }).click()
         await page.getByRole('link', { name: '账号安全' }).click()
         await expect(page.getByText('已验证', { exact: true })).toBeVisible()
         await page.screenshot({ path: testInfo.outputPath('security.png'), fullPage: true })

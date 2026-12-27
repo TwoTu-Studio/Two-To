@@ -8,6 +8,7 @@ const account = { id: 77, email, phone: null }
 const delivery = { expiresIn: 300, resendAfter: 60 }
 
 test.beforeEach(async ({ page }) => {
+  await page.route('/api/v1/profile/detail', (r) => respond(r, { nickname: null }))
   await page.route(auth + 'current', (r) => respond(r, null))
   await mockPuzzle(page, auth + 'login-captcha')
 })

@@ -2,6 +2,10 @@ import { expect, test, type Route } from '@playwright/test'
 
 import { mockRegistration, confirmPuzzle } from './registration'
 
+test.beforeEach(async ({ page }) => {
+  await page.route('/api/v1/profile/detail', (r) => reply(r, { nickname: null }))
+})
+
 function reply(route: Route, data: unknown, status = 200, code = '00000', message = '操作成功') {
   return route.fulfill({ status, json: { code, message, data, logId: 'sample-log' } })
 }

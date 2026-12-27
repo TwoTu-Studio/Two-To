@@ -3,6 +3,7 @@ import { Link, Navigate, useSearchParams } from 'react-router'
 import { Brand } from '@/components/Brand'
 import { Feedback } from '@/components/Feedback'
 import { useAccount, useLogout } from '@/features/auth/account'
+import { ProfileLink } from '@/features/profile/ProfileLink'
 import { JourneyChoices } from '@/features/matching/JourneyChoices'
 import { findBreed } from '@/features/matching/breeds'
 import { profileAuthSuffix } from '@/features/matching/paths'
@@ -78,9 +79,7 @@ export function SpacePage({ demo = false, create = false }: { demo?: boolean; cr
               <Link className="space-sample" to="/demo">
                 查看示例
               </Link>
-              <Link className="viewer" to="/account/security" aria-label="账号安全">
-                {account.data?.username ?? account.data?.email ?? account.data?.phone}
-              </Link>
+              {account.data && <ProfileLink account={account.data} />}
               <button
                 type="button"
                 className="back-link"

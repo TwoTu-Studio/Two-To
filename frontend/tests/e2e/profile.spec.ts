@@ -181,3 +181,20 @@ test('long names fit and a parent change cannot keep a stale selection', async (
   await field(page, '省份').selectOption('330000')
   await expect(city).toHaveValue('')
 })
+
+test('legacy accounts have a neutral fallback instead of a contact in the header', async ({
+  page,
+}) => {
+  const email = 'private@example.org'
+  await page.route(current, (r) =>
+    respond(r, { ...viewer, username: null, email, phone: '+86138****8000' }),
+  )
+  await page.route(get, (r) => respond(r, { nickname: null }))
+  await page.route('/api/v1/pet/detail', (r) => respond(r, null))
+  await page.goto('/app')
+  await expect(page.locator('.viewer')).toHaveText('我的账号')
+  await expect(page.locator('header')).not.toContainText(email)
+  await page.getByRole('link', { name: '个人资料' }).click()
+  await expect(page).toHaveURL(url)
+  await expect(field(page, '昵称')).toHaveValue('')
+})
