@@ -10,6 +10,7 @@ from app.db.base import Base
 from app.modules.auth import models as auth_models  # noqa: F401
 from app.modules.growth import models as growth_models  # noqa: F401
 from app.modules.pet import models as pet_models  # noqa: F401
+from app.modules.profile import models as profile_models  # noqa: F401
 
 database_url = Settings().database_url.get_secret_value()
 
