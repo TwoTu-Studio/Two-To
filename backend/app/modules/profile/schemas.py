@@ -6,6 +6,7 @@ from zoneinfo import ZoneInfo
 from pydantic import ConfigDict, StringConstraints, field_validator, model_validator
 
 from app.common.responses import ApiModel
+from app.modules.region.schemas import CountryCode, DivisionCode
 
 Gender = Literal["male", "female", "other", "undisclosed"]
 Nickname = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=20)]
@@ -17,6 +18,9 @@ class ProfileData(ApiModel):
     gender: Gender | None = None
     birthday: date | None = None
     bio: Bio | None = None
+    country_code: CountryCode | None = None
+    province_code: DivisionCode | None = None
+    city_code: DivisionCode | None = None
 
 
 class ProfileUpdate(ProfileData):

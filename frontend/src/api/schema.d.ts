@@ -452,6 +452,23 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/api/v1/region/list': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** 按上级编码列出可选地区 */
+    post: operations['listRegions']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/api/v1/pet/detail': {
     parameters: {
       query?: never
@@ -646,6 +663,16 @@ export interface components {
       /** Message */
       message: string
       data: components['schemas']['ProfileData']
+      /** Logid */
+      logId: string
+    }
+    /** ApiResponse[RegionList] */
+    ApiResponse_RegionList_: {
+      /** Code */
+      code: string
+      /** Message */
+      message: string
+      data: components['schemas']['RegionList']
       /** Logid */
       logId: string
     }
@@ -953,6 +980,12 @@ export interface components {
       birthday?: string | null
       /** Bio */
       bio?: string | null
+      /** Countrycode */
+      countryCode?: string | null
+      /** Provincecode */
+      provinceCode?: string | null
+      /** Citycode */
+      cityCode?: string | null
     }
     /** ProfileUpdate */
     ProfileUpdate: {
@@ -964,6 +997,12 @@ export interface components {
       birthday?: string | null
       /** Bio */
       bio?: string | null
+      /** Countrycode */
+      countryCode?: string | null
+      /** Provincecode */
+      provinceCode?: string | null
+      /** Citycode */
+      cityCode?: string | null
     }
     /** PuzzleAnswer */
     PuzzleAnswer: {
@@ -974,6 +1013,25 @@ export interface components {
        * @description 拼图片左上角在原图中的水平像素位置
        */
       offsetX: number
+    }
+    /** RegionList */
+    RegionList: {
+      /** Items */
+      items: components['schemas']['RegionOption'][]
+    }
+    /** RegionOption */
+    RegionOption: {
+      /** Code */
+      code: string
+      /** Name */
+      name: string
+      /** Haschildren */
+      hasChildren: boolean
+    }
+    /** RegionQuery */
+    RegionQuery: {
+      /** Parentcode */
+      parentCode?: string | null
     }
     /** Registration */
     Registration: {
@@ -2693,6 +2751,48 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['ApiResponse_ProfileData_']
+        }
+      }
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiResponse_NoneType_']
+        }
+      }
+      /** @description Unprocessable Content */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiResponse_NoneType_']
+        }
+      }
+    }
+  }
+  listRegions: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['RegionQuery']
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ApiResponse_RegionList_']
         }
       }
       /** @description Unauthorized */
