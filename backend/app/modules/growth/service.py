@@ -1,6 +1,8 @@
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.common.errors import BusinessError
+from app.modules.auth.schemas import SessionAccount
+from app.modules.auth.service import locked_user
 from app.modules.growth import repository
 from app.modules.growth.schemas import EntryData, EntryPage, EntryQuery, NewEntry
 from app.modules.pet.repository import find_pet
@@ -12,10 +14,11 @@ async def _check_pet(db: AsyncSession, owner_id: int, pet_id: int) -> None:
         raise BusinessError(404, "13001", "找不到这份宠物档案。")
 
 
-async def create_entry(db: AsyncSession, author_id: int, entry: NewEntry) -> EntryData:
+async def create_entry(db: AsyncSession, viewer: SessionAccount, entry: NewEntry) -> EntryData:
     async with db.begin():
-        await _check_pet(db, author_id, entry.pet_id)
-        row = await repository.insert_entry(db, author_id, entry)
+        await locked_user(db, viewer)
+        await _check_pet(db, viewer.id, entry.pet_id)
+        row = await repository.insert_entry(db, viewer.id, entry)
         return EntryData.model_validate(row, from_attributes=True)
 
 

@@ -91,6 +91,7 @@ async def bind(
             await flow.verify(data, account=viewer)
             # Check ownership only after proof. A concurrent write is also caught by
             # the database uniqueness constraints, without modifying either owner.
+            await repository.release_contact(db, data)
             other = await repository.by_contact(db, data)
             if other and other.id != viewer.id:
                 raise conflict()

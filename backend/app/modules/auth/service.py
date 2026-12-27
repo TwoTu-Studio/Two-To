@@ -40,6 +40,7 @@ def account_data(account: UserAccount) -> SessionAccount:
         phone_verified=bool(account.phone and account.phone_verified_at),
         email=account.email,
         phone=masked,
+        deletion_at=account.deletion_at,
         credential_version=account.credential_version,
     )
 
@@ -164,7 +165,9 @@ async def start_session(redis: Redis, account: SessionAccount, previous: str | N
     async with redis.pipeline() as pipe:
         if previous:
             pipe.delete(_key(previous))
-        pipe.set(_key(token), account.model_dump_json(), ex=SESSION_TTL)
+        # Contact details and the deletion deadline are always read from PostgreSQL.
+        stored = account.model_dump_json(include={"id", "credential_version", "signup_until"})
+        pipe.set(_key(token), stored, ex=SESSION_TTL)
         await pipe.execute()
     return token
 
@@ -193,6 +196,8 @@ async def locked_user(db: AsyncSession, viewer: SessionAccount) -> UserAccount:
     user = await repository.session_user(db, viewer, lock=True)
     if not user:
         raise BusinessError(401, "11003", "登录已过期，请重新登录。")
+    if user.deletion_at is not None:
+        raise BusinessError(403, "11026", "账号正在注销中，请先撤销注销。")
     return user
 
 
@@ -212,6 +217,7 @@ async def set_username(
             if user.username is not None:
                 raise BusinessError(409, "11020", "已设置用户名，无法再次修改。")
             await check_current_password(user, data.password)
+            await repository.release_username(db, data.username)
             user.username = data.username
     except IntegrityError as exc:
         if getattr(exc.orig, "sqlstate", None) != "23505":

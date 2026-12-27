@@ -1,3 +1,4 @@
+import asyncio
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
@@ -10,9 +11,10 @@ from app.core.http import install_http_handlers
 from app.db.session import create_engine
 from app.infrastructure.redis import create_redis
 from app.infrastructure.registration_delivery import RegistrationDelivery
+from app.modules.auth.deletion import cleanup_loop
 
 
-def create_app(settings: Settings | None = None) -> FastAPI:
+def create_app(settings: Settings | None = None, *, run_cleanup: bool = False) -> FastAPI:
     settings = settings or Settings()
 
     @asynccontextmanager
@@ -20,9 +22,19 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         engine = create_engine(settings)
         try:
             app.state.session_factory = async_sessionmaker(engine, expire_on_commit=False)
-            async with create_redis(settings) as redis:
+            async with create_redis(settings) as redis, asyncio.TaskGroup() as tasks:
                 app.state.redis = redis
-                yield
+                # Isolated test apps do not start independent database writers.
+                worker = (
+                    tasks.create_task(cleanup_loop(app.state.session_factory))
+                    if run_cleanup
+                    else None
+                )
+                try:
+                    yield
+                finally:
+                    if worker:
+                        worker.cancel()
         finally:
             await engine.dispose()
 
@@ -37,4 +49,4 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     return application
 
 
-app = create_app()
+app = create_app(run_cleanup=True)

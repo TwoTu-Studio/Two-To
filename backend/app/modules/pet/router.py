@@ -23,6 +23,6 @@ async def pet_detail(request: Request, db: Database, viewer: Viewer) -> ApiRespo
 async def create_pet(
     pet: NewPet, request: Request, db: Database, viewer: Viewer
 ) -> ApiResponse[PetData]:
-    created = await service.create_pet(db, viewer.id, pet)
+    created = await service.create_pet(db, viewer, pet)
     request.state.logger.info("已创建宠物档案")
     return success(request, created, "建档成功")

@@ -1,4 +1,5 @@
 import re
+from datetime import datetime
 from typing import Annotated, Literal, Self
 from uuid import UUID
 
@@ -146,6 +147,16 @@ class ChangePassword(PasswordPair):
     current_password: CurrentPassword
 
 
+class RequestDeletion(ApiModel):
+    model_config = ConfigDict(extra="forbid", hide_input_in_errors=True)
+    current_password: CurrentPassword
+    confirmed: Literal[True]
+
+
+class DeletionSchedule(ApiModel):
+    deletion_at: datetime
+
+
 class UnbindContact(ApiModel):
     model_config = ConfigDict(extra="forbid", hide_input_in_errors=True)
     channel: Literal["email", "phone"]
@@ -228,6 +239,11 @@ class BindingStatus(ApiModel):
 
 
 class AccountData(ApiModel):
+    deletion_at: datetime | None = Field(
+        default=None,
+        exclude_if=lambda value: value is None,
+        description="仅待注销账号返回撤销截止时间",
+    )
     email_verified: bool = False
     phone_verified: bool = False
     id: int

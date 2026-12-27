@@ -17,7 +17,7 @@ router = APIRouter(
 async def create_entry(
     entry: NewEntry, request: Request, db: Database, viewer: Viewer
 ) -> ApiResponse[EntryData]:
-    saved = await service.create_entry(db, viewer.id, entry)
+    saved = await service.create_entry(db, viewer, entry)
     request.state.logger.info("已保存成长日记")
     return success(request, saved, "日记已保存")
 

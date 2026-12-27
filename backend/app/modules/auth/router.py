@@ -7,8 +7,14 @@ from redis.exceptions import RedisError
 from app.common.errors import BusinessError
 from app.common.responses import ApiResponse, success
 from app.db.session import Database
-from app.modules.auth import binding, password_reset, service
-from app.modules.auth.dependencies import SESSION_COOKIE, RedisClient, Viewer, current_account
+from app.modules.auth import binding, deletion, password_reset, service
+from app.modules.auth.dependencies import (
+    SESSION_COOKIE,
+    RedisClient,
+    SignedIn,
+    Viewer,
+    current_account,
+)
 from app.modules.auth.registration import (
     FLOW_TTL,
     VerificationFlow,
@@ -22,10 +28,12 @@ from app.modules.auth.schemas import (
     CaptchaData,
     ChangePassword,
     Contact,
+    DeletionSchedule,
     LoginCaptcha,
     PasswordLogin,
     Registration,
     RegistrationSettings,
+    RequestDeletion,
     ResetPassword,
     ResetStatus,
     SendCode,
@@ -192,7 +200,7 @@ async def _finish_login(
         "登录成功 channel=%s",
         "username" if getattr(challenge.contact, "username", None) else challenge.contact.channel,
     )
-    return success(request, account, "登录成功")
+    return success(request, account, "账号正在注销中" if account.deletion_at else "登录成功")
 
 
 @router.post(
@@ -289,6 +297,7 @@ async def login(
     responses={
         **registration_errors,
         401: {"model": ApiResponse[None]},
+        403: {"model": ApiResponse[None]},
         409: {"model": ApiResponse[None]},
     },
 )
@@ -317,6 +326,7 @@ def _binding_flow(request: Request, redis: RedisClient, contact: Contact) -> Ver
 binding_errors = {
     **registration_errors,
     401: {"model": ApiResponse[None]},
+    403: {"model": ApiResponse[None]},
     409: {"model": ApiResponse[None]},
 }
 
@@ -563,6 +573,53 @@ async def reset_password(
         ResetStatus(stage="completed"),
         "密码已重置成功，所有设备已退出登录，请使用新密码重新登录。",
     )
+
+
+@router.post(
+    "/request-deletion",
+    operation_id="requestAccountDeletion",
+    summary="验证当前密码，申请 30 天后注销账号并退出所有设备",
+    dependencies=[Depends(_limit)],
+    responses=binding_errors,
+)
+async def request_deletion(
+    data: RequestDeletion,
+    request: Request,
+    response: Response,
+    redis: RedisClient,
+    viewer: Viewer,
+    db: Database,
+) -> ApiResponse[DeletionSchedule]:
+    await limit(redis, "deletion", str(viewer.id), 10)
+    result = await deletion.schedule(db, viewer, data)
+    response.delete_cookie(SESSION_COOKIE, path="/api/v1", httponly=True, samesite="strict")
+    try:
+        await service.end_session(redis, request.cookies.get(SESSION_COOKIE))
+        await _clear_login(request, response, redis)
+    except (RedisError, OSError):
+        # Revocation already committed. Do not ask the user to submit again.
+        request.state.logger.warning("已申请注销，旧会话缓存清理失败")
+    request.state.logger.info("已申请注销，所有旧会话已失效")
+    return success(request, result, "注销申请已提交")
+
+
+@router.post(
+    "/cancel-deletion",
+    operation_id="cancelAccountDeletion",
+    summary="在截止时间前主动撤销注销并重新签发会话",
+    dependencies=[Depends(_limit)],
+    responses=binding_errors,
+)
+async def cancel_deletion(
+    request: Request, response: Response, redis: RedisClient, viewer: SignedIn, db: Database
+) -> ApiResponse[AccountData]:
+    account = await deletion.cancel(db, viewer)
+    try:
+        await _issue_cookie(request, response, redis, account)
+    except (RedisError, OSError):
+        raise BusinessError(503, "11028", "已撤销注销，请重新登录。") from None
+    request.state.logger.info("已撤销注销")
+    return success(request, account, "已撤销注销")
 
 
 @router.post("/current", operation_id="getCurrentAccount", summary="读取当前会话")
